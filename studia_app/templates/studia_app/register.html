@@ -1,0 +1,142 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Inscription - Studia</title>
+
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="{% static 'studia_app/style.css' %}">
+</head>
+
+<body>
+
+    <header class="studia-header">
+        <nav class="container d-flex justify-content-center justify-content-sm-start align-items-center">
+            <a href="{% url 'home' %}" class="studia-logo">Studia</a>
+        </nav>
+    </header>
+
+    <main>
+        <section class="hero-section register-section">
+            <div class="container">
+                <div class="row align-items-center justify-content-between g-5">
+                    <div class="col-lg-6 d-none d-lg-block text-lg-start">
+                        <p class="hero-kicker mb-3">Inscription Studia</p>
+                        <h1 class="hero-title register-hero-title mb-4">
+                            Crée ton espace de travail.
+                        </h1>
+                        <p class="hero-text mb-5">
+                            Rejoins Studia pour progresser avec des explications claires, simples et adaptées à ton rythme.
+                        </p>
+
+                        <a href="{% url 'home' %}" class="hero-link">Retour à l'accueil</a>
+                    </div>
+
+                    <div class="col-lg-5">
+                        <div class="studia-preview register-preview mx-auto">
+                            <div class="preview-topbar">
+                                <span></span>
+                                <span></span>
+                                <span></span>
+                            </div>
+
+                            <div class="preview-card login-form-card register-form-card" id="register-app">
+                                <div class="login-card-header mb-4">
+                                    <p class="preview-label">Nouveau compte</p>
+                                    <h2 class="mb-2">Créer un compte</h2>
+                                    <p class="mb-0">Renseigne tes informations pour commencer.</p>
+                                </div>
+
+                                <form method="POST">
+                                    {% csrf_token %}
+
+                                    {% if erreur %}
+                                        <div class="alert alert-danger">
+                                            {{ erreur }}
+                                        </div>
+                                    {% endif %}
+
+                                    <div class="mb-3">
+                                        <label for="prenom" class="form-label">Prénom</label>
+                                        <input id="prenom" type="text" name="prenom" class="form-control form-control-lg" placeholder="Ton prénom" autocomplete="given-name" required>
+                                    </div>
+
+                                    <div class="mb-3">
+                                        <label for="nom" class="form-label">Nom</label>
+                                        <input id="nom" type="text" name="nom" class="form-control form-control-lg" placeholder="Ton nom" autocomplete="family-name" required>
+                                    </div>
+
+                                    <div class="mb-3">
+                                        <label for="username" class="form-label">Nom d'utilisateur</label>
+                                        <input id="username" type="text" name="username" class="form-control form-control-lg" placeholder="Ton nom d'utilisateur" autocomplete="username" required>
+                                    </div>
+
+                                    <div class="mb-3">
+                                        <label for="email" class="form-label">Email</label>
+                                        <input id="email" type="email" name="email" class="form-control form-control-lg" placeholder="ton@email.com" autocomplete="email" required>
+                                    </div>
+
+                                    <div class="mb-3">
+                                        <label for="password" class="form-label">Mot de passe</label>
+                                        <div class="password-group">
+                                            <input id="password" :type="showPassword ? 'text' : 'password'" name="password" v-model="password" class="form-control form-control-lg" placeholder="Ton mot de passe" autocomplete="new-password" required>
+                                            <button type="button" class="btn-toggle-password" @click="showPassword = !showPassword">
+                                                <span v-if="showPassword">Masquer</span>
+                                                <span v-else>Afficher</span>
+                                            </button>
+                                        </div>
+                                    </div>
+
+                                    <div class="mb-4">
+                                        <label for="confirm_password" class="form-label">Confirmer le mot de passe</label>
+                                        <div class="password-group">
+                                            <input id="confirm_password" :type="showConfirm ? 'text' : 'password'" name="confirm_password" v-model="confirmPassword" class="form-control form-control-lg" placeholder="Confirme ton mot de passe" autocomplete="new-password" required>
+                                            <button type="button" class="btn-toggle-password" @click="showConfirm = !showConfirm">
+                                                <span v-if="showConfirm">Masquer</span>
+                                                <span v-else>Afficher</span>
+                                            </button>
+                                        </div>
+                                        <p v-if="passwordMismatch" class="text-danger small mt-2">Les mots de passe ne correspondent pas.</p>
+                                    </div>
+
+                                    <button type="submit" class="btn btn-dark btn-lg w-100 rounded-pill" :disabled="passwordMismatch">
+                                        S'inscrire
+                                    </button>
+                                </form>
+
+                                <p class="login-switch text-center mt-4 mb-0">
+                                    Déjà un compte ?
+                                    <a href="{% url 'login' %}">Se connecter</a>
+                                </p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <script src="https://unpkg.com/vue@3/dist/vue.global.prod.js"></script>
+    <script>
+        const { createApp } = Vue
+        createApp({
+            delimiters: ['[[', ']]'],
+            data() {
+                return {
+                    password: '',
+                    confirmPassword: '',
+                    showPassword: false,
+                    showConfirm: false,
+                }
+            },
+            computed: {
+                passwordMismatch() {
+                    return this.confirmPassword.length > 0 && this.password !== this.confirmPassword
+                },
+            },
+        }).mount('#register-app')
+    </script>
+</body>
+</html>

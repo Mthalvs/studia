@@ -1,0 +1,233 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{{ matiere_info.nom }} - Studia</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="{% static 'studia_app/style.css' %}">
+</head>
+<body class="chat-body">
+
+    <header class="studia-header">
+        <nav class="container d-flex justify-content-between align-items-center">
+            <div class="d-flex align-items-center gap-3">
+                <a href="{% url 'dashboard' %}" class="studia-logo">Studia</a>
+                <span class="chat-matiere-badge" style="background: {{ matiere_info.couleur }}20; color: {{ matiere_info.couleur }}">
+                    {{ matiere_info.nom }}
+                </span>
+            </div>
+            <a href="{% url 'dashboard' %}" class="btn btn-outline-secondary btn-sm rounded-pill px-3">
+                Changer de matière
+            </a>
+        </nav>
+    </header>
+
+    <div class="chat-guide-banner">
+        Studia guide, il n'écrit pas les réponses à ta place.
+    </div>
+
+    <main id="chat-app" class="chat-main">
+
+        <div class="chat-messages-wrapper" ref="messagesArea">
+            <div class="container chat-messages-inner">
+
+                <div class="chat-message">
+                    <div class="chat-bubble ai">
+                        Bonjour {{ request.user.first_name }} ! Je suis ton assistant Studia pour la matière <strong>{{ matiere_info.nom }}</strong>.
+                        Dis-moi sur quoi tu travailles et où tu bloques.
+                    </div>
+                </div>
+
+                <template v-for="msg in messages" :key="msg.id">
+                    <div class="chat-message" :class="msg.role">
+                        <div
+                            v-if="msg.role === 'assistant'"
+                            class="chat-bubble ai"
+                            v-html="renderMarkdown(msg.content)"
+                        ></div>
+                        <div v-else class="chat-bubble user">[[ msg.content ]]</div>
+                    </div>
+                </template>
+
+                <div v-if="isLoading" class="chat-message">
+                    <div class="chat-bubble ai chat-loading">
+                        <span></span><span></span><span></span>
+                    </div>
+                </div>
+
+            </div>
+        </div>
+
+        <div class="chat-input-area">
+            <div class="container">
+
+                <div v-if="coursNom" class="chat-cours-badge">
+                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline></svg>
+                    [[ coursNom ]]
+                    <button class="chat-cours-remove" @click="retirerCours" title="Retirer le cours">×</button>
+                </div>
+
+                <div class="chat-input-wrapper">
+                    <input
+                        type="file"
+                        id="cours-upload"
+                        accept=".pdf,.txt"
+                        @change="uploadCours"
+                        style="display:none"
+                    >
+                    <label for="cours-upload" class="chat-upload-btn" :class="{ uploading: isUploading }" title="Importer mon cours (PDF ou TXT)">
+                        <svg v-if="!isUploading" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"></path></svg>
+                        <svg v-else width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="2" x2="12" y2="6"></line><line x1="12" y1="18" x2="12" y2="22"></line><line x1="4.93" y1="4.93" x2="7.76" y2="7.76"></line><line x1="16.24" y1="16.24" x2="19.07" y2="19.07"></line><line x1="2" y1="12" x2="6" y2="12"></line><line x1="18" y1="12" x2="22" y2="12"></line></svg>
+                    </label>
+
+                    <textarea
+                        ref="inputRef"
+                        class="chat-input"
+                        v-model="inputText"
+                        @keydown="handleKeydown"
+                        @input="autoResize"
+                        placeholder="Pose ta question..."
+                        rows="1"
+                        :disabled="isLoading"
+                    ></textarea>
+                    <button
+                        class="chat-send-btn"
+                        @click="sendMessage"
+                        :disabled="isLoading || !inputText.trim()"
+                    >
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                            <line x1="22" y1="2" x2="11" y2="13"></line>
+                            <polygon points="22 2 15 22 11 13 2 9 22 2"></polygon>
+                        </svg>
+                    </button>
+                </div>
+                <p class="chat-input-hint">Entrée pour envoyer · Maj+Entrée pour revenir à la ligne</p>
+            </div>
+        </div>
+
+    </main>
+
+    {{ historique|json_script:"chat-history" }}
+
+    <script src="https://unpkg.com/vue@3/dist/vue.global.prod.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/marked@9/marked.min.js"></script>
+    <script>
+        marked.setOptions({ breaks: true })
+
+        function getCookie(name) {
+            const value = `; ${document.cookie}`
+            const parts = value.split(`; ${name}=`)
+            if (parts.length === 2) return parts.pop().split(';').shift()
+        }
+
+        const { createApp } = Vue
+        createApp({
+            delimiters: ['[[', ']]'],
+            data() {
+                const raw = JSON.parse(document.getElementById('chat-history').textContent)
+                return {
+                    messages: raw.map((m, i) => ({ ...m, id: i })),
+                    inputText: '',
+                    isLoading: false,
+                    isUploading: false,
+                    matiere: '{{ matiere }}',
+                    coursNom: {% if cours_nom %}'{{ cours_nom|escapejs }}'{% else %}null{% endif %},
+                }
+            },
+            methods: {
+                renderMarkdown(text) {
+                    return marked.parse(text)
+                },
+                async sendMessage() {
+                    const text = this.inputText.trim()
+                    if (!text || this.isLoading) return
+
+                    const id = Date.now()
+                    this.messages.push({ role: 'user', content: text, id })
+                    this.inputText = ''
+                    this.isLoading = true
+                    this.$nextTick(() => {
+                        if (this.$refs.inputRef) {
+                            this.$refs.inputRef.style.height = 'auto'
+                        }
+                        this.scrollToBottom()
+                    })
+
+                    try {
+                        const res = await fetch(`/chat/${this.matiere}/message/`, {
+                            method: 'POST',
+                            headers: {
+                                'Content-Type': 'application/json',
+                                'X-CSRFToken': getCookie('csrftoken'),
+                            },
+                            body: JSON.stringify({ message: text }),
+                        })
+                        const data = await res.json()
+                        if (data.response) {
+                            this.messages.push({ role: 'assistant', content: data.response, id: Date.now() })
+                        } else {
+                            this.messages.push({ role: 'assistant', content: "Une erreur s'est produite. Réessaie.", id: Date.now() })
+                        }
+                    } catch {
+                        this.messages.push({ role: 'assistant', content: "Impossible de contacter Studia. Vérifie ta connexion.", id: Date.now() })
+                    } finally {
+                        this.isLoading = false
+                        this.$nextTick(() => this.scrollToBottom())
+                    }
+                },
+                scrollToBottom() {
+                    const area = this.$refs.messagesArea
+                    if (area) area.scrollTop = area.scrollHeight
+                },
+                handleKeydown(e) {
+                    if (e.key === 'Enter' && !e.shiftKey) {
+                        e.preventDefault()
+                        this.sendMessage()
+                    }
+                },
+                autoResize(e) {
+                    e.target.style.height = 'auto'
+                    e.target.style.height = Math.min(e.target.scrollHeight, 120) + 'px'
+                },
+                async uploadCours(e) {
+                    const file = e.target.files[0]
+                    if (!file) return
+                    this.isUploading = true
+                    const formData = new FormData()
+                    formData.append('cours', file)
+                    try {
+                        const res = await fetch(`/chat/${this.matiere}/cours/`, {
+                            method: 'POST',
+                            headers: { 'X-CSRFToken': getCookie('csrftoken') },
+                            body: formData,
+                        })
+                        const data = await res.json()
+                        if (data.ok) {
+                            this.coursNom = data.nom
+                        } else {
+                            alert(data.error || "Erreur lors de l'import")
+                        }
+                    } catch {
+                        alert("Impossible d'importer le cours")
+                    } finally {
+                        this.isUploading = false
+                        e.target.value = ''
+                    }
+                },
+                retirerCours() {
+                    this.coursNom = null
+                    fetch(`/chat/${this.matiere}/cours/retirer/`, {
+                        method: 'POST',
+                        headers: { 'X-CSRFToken': getCookie('csrftoken') },
+                    })
+                },
+            },
+            mounted() {
+                this.scrollToBottom()
+            },
+        }).mount('#chat-app')
+    </script>
+</body>
+</html>

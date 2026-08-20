@@ -14,7 +14,7 @@
     <header class="studia-header">
         <nav class="container d-flex justify-content-between align-items-center">
             <a href="#" class="studia-logo">Studia</a>
-            <a href="#" class="btn btn-light rounded-pill px-4">Se connecter</a>
+            <a href="{% url 'login' %}" class="btn btn-dark">Se connecter</a>
         </nav>
     </header>
 
@@ -34,33 +34,33 @@
                         </p>
 
                         <div class="d-flex flex-column flex-sm-row align-items-center justify-content-center justify-content-lg-start gap-3">
-                            <a href="#" class="btn btn-dark btn-lg rounded-pill px-5 py-3">
-                                Commencer
-                            </a>
-                            <a href="#" class="hero-link">Découvrir Studia</a>
+                            <a href="{% url 'register' %}" class="btn btn-dark btn-lg rounded-pill px-5 py-3">Commencer</a>
+                            <a href="{% url 'discover' %}" class="hero-link">Découvrir Studia</a>
                         </div>
                     </div>
 
-                    <div class="col-lg-5">
-                        <div class="studia-preview mx-auto">
+                    <div class="col-lg-5 d-none d-lg-block">
+                        <div class="studia-preview mx-auto" id="preview-app">
                             <div class="preview-topbar">
                                 <span></span>
                                 <span></span>
                                 <span></span>
                             </div>
 
-                            <div class="preview-card">
-                                <p class="preview-label">Question</p>
-                                <h2>Explique-moi ce chapitre simplement.</h2>
-                                <p>Studia reformule, guide et aide l'étudiant à comprendre sans faire le travail à sa place.</p>
-                            </div>
+                            <Transition name="preview-fade" mode="out-in">
+                                <div class="preview-card" :key="currentIndex">
+                                    <p class="preview-label">Question</p>
+                                    <h2>[[ current.text ]]</h2>
+                                    <p>[[ current.detail ]]</p>
+                                </div>
+                            </Transition>
 
                             <div class="preview-answer">
                                 <div>
                                     <span class="preview-dot"></span>
-                                    IA encadrée
+                                    [[ current.badge ]]
                                 </div>
-                                <strong>Réponse claire</strong>
+                                <strong>[[ current.strong ]]</strong>
                             </div>
 
                             <div class="preview-list">
@@ -84,5 +84,47 @@
         </section>
     </main>
 
+    <script src="https://unpkg.com/vue@3/dist/vue.global.prod.js"></script>
+    <script>
+        const { createApp } = Vue
+        createApp({
+            delimiters: ['[[', ']]'],
+            data() {
+                return {
+                    currentIndex: 0,
+                    questions: [
+                        {
+                            text: 'Explique-moi ce chapitre simplement.',
+                            detail: 'Studia reformule, guide et aide l\'étudiant à comprendre sans faire le travail à sa place.',
+                            badge: 'IA encadrée',
+                            strong: 'Réponse claire',
+                        },
+                        {
+                            text: 'Comment résoudre cette équation ?',
+                            detail: 'Studia décompose le problème étape par étape pour que tu comprennes la méthode.',
+                            badge: 'Guidé pas à pas',
+                            strong: 'Méthode expliquée',
+                        },
+                        {
+                            text: 'Aide-moi à structurer ma dissertation.',
+                            detail: 'Studia t\'aide à organiser tes idées et construire un plan clair et cohérent.',
+                            badge: 'Plan adapté',
+                            strong: 'Structure claire',
+                        },
+                    ],
+                }
+            },
+            computed: {
+                current() {
+                    return this.questions[this.currentIndex]
+                },
+            },
+            mounted() {
+                setInterval(() => {
+                    this.currentIndex = (this.currentIndex + 1) % this.questions.length
+                }, 3000)
+            },
+        }).mount('#preview-app')
+    </script>
 </body>
 </html>
