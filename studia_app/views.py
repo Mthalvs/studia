@@ -4,23 +4,42 @@ from django.shortcuts import render, redirect
 from django.contrib.auth import authenticate, login, logout
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.models import User
+from django.db.models import Q
 from django.http import JsonResponse
+from django.utils.text import slugify
 from django.views.decorators.http import require_POST
 from django.conf import settings
 
-from .models import Conversation, Message
+from .models import Conversation, Message, Matiere
+
+COULEURS_PALETTE = [
+    '#0071e3', '#5856d6', '#ff9500', '#34c759', '#ff3b30',
+    '#5ac8fa', '#af52de', '#ff2d55', '#30d158', '#64d2ff',
+]
 
 
-MATIERES = {
-    'maths':           {'nom': 'Maths',            'initiales': 'M',    'couleur': '#0071e3', 'desc': 'Algèbre, géométrie, analyse'},
-    'francais':        {'nom': 'Français',          'initiales': 'Fr',   'couleur': '#5856d6', 'desc': 'Grammaire, littérature, rédaction'},
-    'histoire-geo':    {'nom': 'Histoire-Géo',      'initiales': 'HG',   'couleur': '#ff9500', 'desc': 'Histoire et géographie'},
-    'physique-chimie': {'nom': 'Physique-Chimie',   'initiales': 'PC',   'couleur': '#34c759', 'desc': 'Physique et chimie'},
-    'anglais':         {'nom': 'Anglais',           'initiales': 'An',   'couleur': '#ff3b30', 'desc': 'Langue anglaise'},
-    'svt':             {'nom': 'SVT',               'initiales': 'SVT',  'couleur': '#5ac8fa', 'desc': 'Sciences de la vie et de la Terre'},
-    'philosophie':     {'nom': 'Philosophie',       'initiales': 'Ph',   'couleur': '#af52de', 'desc': 'Philosophie et argumentation'},
-    'informatique':    {'nom': 'Informatique',      'initiales': 'Info', 'couleur': '#1d1d1f', 'desc': 'Programmation et algorithmique'},
-}
+def _matiere_visible(request, slug):
+    return Matiere.objects.filter(
+        Q(utilisateur__isnull=True) | Q(utilisateur=request.user),
+        slug=slug,
+    ).first()
+
+
+def _generer_slug(nom):
+    base = slugify(nom) or 'matiere'
+    slug = base
+    i = 2
+    while Matiere.objects.filter(slug=slug).exists():
+        slug = f'{base}-{i}'
+        i += 1
+    return slug
+
+
+def _generer_initiales(nom):
+    mots = nom.split()
+    if len(mots) >= 2:
+        return (mots[0][0] + mots[1][0]).upper()
+    return nom[:2].capitalize()
 
 
 def home(request):
@@ -96,25 +115,73 @@ def logout_view(request):
 
 @login_required(login_url='login')
 def dashboard_view(request):
-    return render(request, 'studia_app/dashboard.html', {'matieres': MATIERES})
+    matieres = list(Matiere.objects.filter(Q(utilisateur__isnull=True) | Q(utilisateur=request.user)))
+    conversations = {
+        c.matiere_id: c
+        for c in Conversation.objects.filter(utilisateur=request.user, matiere__in=matieres)
+    }
+    for matiere_obj in matieres:
+        conv = conversations.get(matiere_obj.slug)
+        matiere_obj.derniere_activite = conv.updated_at if conv else None
+        matiere_obj.a_un_cours = bool(conv and conv.cours_nom)
+
+    matieres_avec_activite = [m for m in matieres if m.derniere_activite]
+    matiere_recente = max(matieres_avec_activite, key=lambda m: m.derniere_activite, default=None)
+
+    return render(request, 'studia_app/dashboard.html', {
+        'matieres': matieres,
+        'matiere_recente': matiere_recente,
+        'couleurs_palette': COULEURS_PALETTE,
+    })
+
+
+@login_required(login_url='login')
+@require_POST
+def ajouter_matiere_view(request):
+    nom = request.POST.get('nom', '').strip()
+    if nom:
+        slug = _generer_slug(nom)
+
+        couleur = request.POST.get('couleur')
+        if couleur not in COULEURS_PALETTE:
+            couleur = COULEURS_PALETTE[sum(ord(c) for c in slug) % len(COULEURS_PALETTE)]
+
+        initiales = request.POST.get('initiales', '').strip()[:3].upper() or _generer_initiales(nom)
+
+        Matiere.objects.create(
+            slug=slug,
+            nom=nom,
+            couleur=couleur,
+            initiales=initiales,
+            description='Matière personnalisée',
+            utilisateur=request.user,
+        )
+    return redirect('dashboard')
+
+
+@login_required(login_url='login')
+@require_POST
+def supprimer_matiere_view(request, matiere):
+    Matiere.objects.filter(slug=matiere, utilisateur=request.user).delete()
+    return redirect('dashboard')
 
 
 @login_required(login_url='login')
 def chat_view(request, matiere):
-    matiere_info = MATIERES.get(matiere)
-    if not matiere_info:
+    matiere_obj = _matiere_visible(request, matiere)
+    if not matiere_obj:
         return redirect('dashboard')
 
     conversation, _ = Conversation.objects.get_or_create(
         utilisateur=request.user,
-        matiere=matiere,
+        matiere=matiere_obj,
     )
     messages_db = conversation.messages.all()
     historique = [{'role': m.role, 'content': m.contenu} for m in messages_db]
 
     return render(request, 'studia_app/chat.html', {
         'matiere': matiere,
-        'matiere_info': matiere_info,
+        'matiere_info': matiere_obj,
         'historique': historique,
         'cours_nom': conversation.cours_nom,
     })
@@ -123,8 +190,8 @@ def chat_view(request, matiere):
 @login_required(login_url='login')
 @require_POST
 def upload_cours_view(request, matiere):
-    matiere_info = MATIERES.get(matiere)
-    if not matiere_info:
+    matiere_obj = _matiere_visible(request, matiere)
+    if not matiere_obj:
         return JsonResponse({'error': 'Matière inconnue'}, status=404)
 
     fichier = request.FILES.get('cours')
@@ -154,7 +221,7 @@ def upload_cours_view(request, matiere):
 
     conversation, _ = Conversation.objects.get_or_create(
         utilisateur=request.user,
-        matiere=matiere,
+        matiere=matiere_obj,
     )
     conversation.cours_nom = fichier.name
     conversation.cours_texte = texte[:30000]
@@ -166,7 +233,7 @@ def upload_cours_view(request, matiere):
 @login_required(login_url='login')
 @require_POST
 def retirer_cours_view(request, matiere):
-    Conversation.objects.filter(utilisateur=request.user, matiere=matiere).update(
+    Conversation.objects.filter(utilisateur=request.user, matiere_id=matiere).update(
         cours_nom=None,
         cours_texte=None,
     )
@@ -176,8 +243,8 @@ def retirer_cours_view(request, matiere):
 @login_required(login_url='login')
 @require_POST
 def chat_message_view(request, matiere):
-    matiere_info = MATIERES.get(matiere)
-    if not matiere_info:
+    matiere_obj = _matiere_visible(request, matiere)
+    if not matiere_obj:
         return JsonResponse({'error': 'Matière inconnue'}, status=404)
 
     try:
@@ -191,10 +258,10 @@ def chat_message_view(request, matiere):
 
     conversation, _ = Conversation.objects.get_or_create(
         utilisateur=request.user,
-        matiere=matiere,
+        matiere=matiere_obj,
     )
 
-    system_prompt = f"""Tu es Studia, un assistant pédagogique bienveillant spécialisé en {matiere_info['nom']}.
+    system_prompt = f"""Tu es Studia, un assistant pédagogique bienveillant spécialisé en {matiere_obj.nom}.
 Tu aides {request.user.first_name} à comprendre ses cours et devoirs, SANS faire le travail à sa place.
 
 RÈGLES IMPORTANTES :
@@ -202,7 +269,7 @@ RÈGLES IMPORTANTES :
 - Pose des questions pour comprendre où l'élève est bloqué avant de répondre.
 - Explique les concepts, donne des pistes, décompose le problème en sous-étapes.
 - Si on te demande de faire le devoir à la place de l'élève, refuse poliment et propose de le guider.
-- Reste UNIQUEMENT dans le domaine de la {matiere_info['nom']}. Si la question est hors sujet scolaire, recentre doucement.
+- Reste UNIQUEMENT dans le domaine de la {matiere_obj.nom}. Si la question est hors sujet scolaire, recentre doucement.
 - Parle toujours en français, avec un ton encourageant et pédagogique.
 - Sois concis. Évite les longues réponses, préfère le dialogue progressif."""
 
@@ -215,7 +282,8 @@ L'élève a partagé son cours "{conversation.cours_nom}". Base tes réponses su
 ---
 Si la question porte sur quelque chose absent du cours, dis-le clairement."""
 
-    messages_db = list(conversation.messages.order_by('created_at')[-20:])
+    messages_db = list(conversation.messages.order_by('-created_at')[:20])
+    messages_db.reverse()
     messages = [{'role': 'system', 'content': system_prompt}]
     for m in messages_db:
         messages.append({'role': m.role, 'content': m.contenu})

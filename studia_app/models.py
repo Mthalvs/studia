@@ -2,9 +2,26 @@ from django.db import models
 from django.contrib.auth.models import User
 
 
+class Matiere(models.Model):
+    slug = models.CharField(max_length=50, primary_key=True)
+    nom = models.CharField(max_length=100)
+    couleur = models.CharField(max_length=20)
+    initiales = models.CharField(max_length=10)
+    description = models.CharField(max_length=255)
+    utilisateur = models.ForeignKey(
+        User, on_delete=models.CASCADE, related_name='matieres_perso', null=True, blank=True
+    )
+
+    class Meta:
+        ordering = ['nom']
+
+    def __str__(self):
+        return self.nom
+
+
 class Conversation(models.Model):
     utilisateur = models.ForeignKey(User, on_delete=models.CASCADE, related_name='conversations')
-    matiere = models.CharField(max_length=50)
+    matiere = models.ForeignKey(Matiere, on_delete=models.CASCADE, related_name='conversations')
     cours_nom = models.CharField(max_length=255, blank=True, null=True)
     cours_texte = models.TextField(blank=True, null=True)
     created_at = models.DateTimeField(auto_now_add=True)
@@ -14,7 +31,7 @@ class Conversation(models.Model):
         ordering = ['-updated_at']
 
     def __str__(self):
-        return f"{self.utilisateur.username} — {self.matiere} ({self.created_at.date()})"
+        return f"{self.utilisateur.username} — {self.matiere.nom} ({self.created_at.date()})"
 
 
 class Message(models.Model):

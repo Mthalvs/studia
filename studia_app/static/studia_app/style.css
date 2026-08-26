@@ -312,6 +312,94 @@ body {
     }
 }
 
+/* ── Visite guidée (tuto) ─────────────────────────── */
+.tour-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 1000;
+    pointer-events: none;
+}
+
+.tour-highlight {
+    position: fixed;
+    border-radius: 20px;
+    box-shadow: 0 0 0 9999px rgba(0, 0, 0, 0.6);
+    pointer-events: none;
+    transition: top 0.3s ease, left 0.3s ease, width 0.3s ease, height 0.3s ease;
+}
+
+.tour-tooltip {
+    position: fixed;
+    width: 300px;
+    max-width: calc(100vw - 24px);
+    background: #ffffff;
+    border-radius: 16px;
+    padding: 18px 20px;
+    box-shadow: 0 12px 36px rgba(0, 0, 0, 0.3);
+    pointer-events: auto;
+    transition: top 0.3s ease, left 0.3s ease;
+}
+
+.tour-tooltip::before {
+    content: "";
+    position: absolute;
+    top: -7px;
+    left: var(--arrow-left, 24px);
+    width: 14px;
+    height: 14px;
+    background: #ffffff;
+    transform: translateX(-50%) rotate(45deg);
+    border-radius: 3px 0 0 0;
+}
+
+.tour-tooltip-title {
+    font-size: 1rem;
+    font-weight: 800;
+    margin-bottom: 6px;
+}
+
+.tour-tooltip-text {
+    font-size: 0.85rem;
+    line-height: 1.5;
+    color: #6e6e73;
+    margin-bottom: 16px;
+}
+
+.tour-tooltip-footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+}
+
+.tour-skip-btn {
+    border: none;
+    background: transparent;
+    color: #86868b;
+    font-size: 0.82rem;
+    font-weight: 600;
+    cursor: pointer;
+    padding: 6px 4px;
+}
+
+.tour-skip-btn:hover {
+    color: #3a3a3c;
+}
+
+.tour-next-btn {
+    border: none;
+    border-radius: 12px;
+    padding: 8px 18px;
+    background: #1d1d1f;
+    color: #ffffff;
+    font-weight: 700;
+    font-size: 0.85rem;
+    cursor: pointer;
+}
+
+.tour-next-btn:hover {
+    background: #3a3a3c;
+}
+
 /* ── Dashboard ────────────────────────────────── */
 .dashboard-section {
     padding: clamp(40px, 6vw, 64px) 0;
@@ -332,6 +420,55 @@ body {
     font-weight: 600;
     color: #3a3a3c;
     font-size: 0.95rem;
+}
+
+.reprendre-banner {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    padding: 18px 22px;
+    background: #ffffff;
+    border-radius: 18px;
+    border: 1px solid rgba(0, 0, 0, 0.06);
+    box-shadow: 0 4px 20px rgba(0, 0, 0, 0.05);
+    text-decoration: none;
+    color: #1d1d1f;
+    transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+.reprendre-banner:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 10px 32px rgba(0, 0, 0, 0.1);
+    color: #1d1d1f;
+}
+
+.reprendre-banner .matiere-icon {
+    margin-bottom: 0;
+    flex-shrink: 0;
+}
+
+.reprendre-text {
+    flex: 1;
+}
+
+.reprendre-label {
+    font-size: 0.75rem;
+    font-weight: 700;
+    color: #86868b;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+    margin-bottom: 2px;
+}
+
+.reprendre-matiere {
+    font-size: 1.05rem;
+    font-weight: 700;
+}
+
+.reprendre-arrow {
+    font-size: 1.3rem;
+    color: #86868b;
+    flex-shrink: 0;
 }
 
 .matiere-card {
@@ -375,10 +512,138 @@ body {
     margin-bottom: 4px;
 }
 
+.matiere-perso-tag {
+    display: inline-block;
+    vertical-align: middle;
+    margin-left: 4px;
+    padding: 2px 7px;
+    border-radius: 999px;
+    background: rgba(0, 113, 227, 0.1);
+    color: #0071e3;
+    font-size: 0.62rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+}
+
 .matiere-desc {
     font-size: 0.8rem;
     color: #86868b;
     line-height: 1.4;
+}
+
+.matiere-meta {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin-top: 10px;
+    font-size: 0.72rem;
+    color: #a1a1a6;
+}
+
+.matiere-meta-badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    color: #a1a1a6;
+}
+
+.matiere-card-wrapper {
+    position: relative;
+    height: 100%;
+}
+
+.matiere-delete-form {
+    position: absolute;
+    top: 10px;
+    right: 10px;
+}
+
+.matiere-delete-btn {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 24px;
+    height: 24px;
+    border: none;
+    border-radius: 50%;
+    background: rgba(0, 0, 0, 0.06);
+    color: #6e6e73;
+    font-size: 1rem;
+    line-height: 1;
+    cursor: pointer;
+    transition: background 0.15s ease, color 0.15s ease;
+}
+
+.matiere-delete-btn:hover {
+    background: #ff3b30;
+    color: white;
+}
+
+.matiere-card-add {
+    align-items: center;
+    justify-content: center;
+    border: 1.5px dashed rgba(0, 0, 0, 0.15);
+    box-shadow: none;
+    background: transparent;
+    text-align: center;
+    gap: 8px;
+}
+
+.matiere-icon-add {
+    background: rgba(0, 0, 0, 0.06);
+    color: #6e6e73;
+    font-size: 1.4rem;
+}
+
+.matiere-add-input {
+    width: 100%;
+    border: none;
+    border-bottom: 1px solid rgba(0, 0, 0, 0.12);
+    background: transparent;
+    text-align: center;
+    font-size: 0.85rem;
+    padding: 4px 2px;
+    outline: none;
+}
+
+.matiere-add-couleurs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    justify-content: center;
+    margin: 2px 0;
+}
+
+.matiere-couleur-swatch {
+    display: inline-block;
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    cursor: pointer;
+    border: 2px solid transparent;
+    box-sizing: content-box;
+}
+
+.matiere-couleur-swatch:has(input:checked) {
+    border-color: #1d1d1f;
+}
+
+.matiere-couleur-swatch input {
+    position: absolute;
+    opacity: 0;
+    width: 0;
+    height: 0;
+}
+
+.matiere-add-btn {
+    border: none;
+    background: transparent;
+    color: #0071e3;
+    font-size: 0.8rem;
+    font-weight: 700;
+    cursor: pointer;
+    padding: 2px;
 }
 
 .dashboard-tagline {
