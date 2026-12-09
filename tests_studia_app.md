@@ -1,67 +1,64 @@
 # Explication des tests de `studia_app`
 
-Ce fichier explique ce que vérifie le fichier `studia_app/tests.py`.
+Ce fichier explique ce que vérifie `studia_app/tests.py` (13 tests, classe `StudiaTests`).
 
-## Objectif général
+## Lancer les tests
 
-Les tests vérifient que les fonctionnalités principales liées à l'authentification fonctionnent correctement :
-
-- afficher la page d'accueil ;
-- créer un nouvel utilisateur ;
-- connecter un utilisateur existant.
-
-## Classe `AuthTests`
-
-La classe `AuthTests` regroupe les tests liés à l'accueil, l'inscription et la connexion.
-
-Elle hérite de `TestCase`, une classe fournie par Django qui permet de tester l'application avec une base de données temporaire.
-
-## Test `test_home_page`
-
-Ce test vérifie que la page d'accueil fonctionne.
-
-Il envoie une requête vers l'URL nommée `home`, puis vérifie que le serveur répond avec le code `200`.
-
-Un code `200` signifie que la page s'affiche correctement.
-
-## Test `test_register_user`
-
-Ce test vérifie qu'un utilisateur peut s'inscrire.
-
-Il envoie un formulaire en `POST` vers l'URL `register` avec :
-
-- un nom d'utilisateur ;
-- un email ;
-- un mot de passe ;
-- une confirmation du mot de passe.
-
-Ensuite, le test vérifie qu'un utilisateur a bien été créé dans la base de données avec :
-
-```python
-User.objects.count()
+```bash
+python manage.py test studia_app
+# ou, avec Docker :
+docker compose exec web python manage.py test studia_app
 ```
 
-Si le résultat est `1`, cela veut dire que l'inscription a fonctionné.
+Django crée une base de données temporaire pour les tests puis la supprime : les vraies données ne sont pas touchées.
 
-## Test `test_login_user`
+## Préparation (`setUp`)
 
-Ce test vérifie qu'un utilisateur existant peut se connecter.
+Avant chaque test, un utilisateur `matheo` (mot de passe `12345678`) est créé avec `create_user`. Chaque test repart d'une base propre.
 
-Il commence par créer un utilisateur de test avec `create_user`.
+## Pages publiques
 
-Ensuite, il envoie une requête `POST` vers l'URL `login` avec :
+| Test | Ce qu'il vérifie |
+|---|---|
+| `test_accueil_accessible` | La page d'accueil répond `200`. |
 
-- l'identifiant `matheo` ;
-- le mot de passe `12345678`.
+## Inscription
 
-Le test vérifie ensuite que la réponse a le code `302`.
+| Test | Ce qu'il vérifie |
+|---|---|
+| `test_inscription_cree_compte` | Un `POST` sur `register` redirige vers `login` et crée l'utilisateur en base. |
 
-Un code `302` signifie que Django redirige l'utilisateur après la connexion. Dans ton cas, cela veut dire que la connexion a réussi et que l'utilisateur est redirigé vers une autre page.
+## Connexion
+
+| Test | Ce qu'il vérifie |
+|---|---|
+| `test_connexion_redirige_dashboard` | Bons identifiants : redirection vers le dashboard. |
+| `test_connexion_invalide_affiche_erreur` | Mauvais mot de passe : message d'erreur « incorrect ». |
+
+## Accès protégés (`login_required`)
+
+| Test | Ce qu'il vérifie |
+|---|---|
+| `test_dashboard_necessite_connexion` | Sans connexion, `/dashboard/` redirige vers `/login/?next=/dashboard/`. |
+| `test_chat_necessite_connexion` | Sans connexion, le chat redirige vers le login. |
+
+## Chat
+
+| Test | Ce qu'il vérifie |
+|---|---|
+| `test_chat_cree_conversation_en_db` | Ouvrir le chat d'une matière crée une `Conversation` pour l'utilisateur. |
+| `test_chat_matiere_invalide_redirige` | Une matière inconnue renvoie vers le dashboard. |
+
+## Profil
+
+| Test | Ce qu'il vérifie |
+|---|---|
+| `test_profil_necessite_connexion` | Sans connexion, `/profil/` redirige vers le login. |
+| `test_profil_modifie_infos` | Prénom, nom et email sont bien enregistrés après un `POST`. |
+| `test_profil_email_deja_utilise` | Un email déjà pris par un autre compte est refusé (« déjà utilisé »). |
+| `test_profil_mots_de_passe_differents` | Si les deux mots de passe diffèrent, l'erreur s'affiche et l'ancien mot de passe reste valide. |
+| `test_profil_changement_mdp_garde_session` | Après un changement de mot de passe, le nouveau est valide et l'utilisateur reste connecté (`update_session_auth_hash`). |
 
 ## Résumé
 
-Ces tests permettent de vérifier rapidement que :
-
-- la page d'accueil est accessible ;
-- l'inscription crée bien un utilisateur ;
-- la connexion fonctionne pour un utilisateur déjà inscrit.
+Les tests couvrent : accueil, inscription, connexion, protection des pages par authentification, création des conversations du chat et gestion du profil (modification des infos, unicité de l'email, changement de mot de passe).
