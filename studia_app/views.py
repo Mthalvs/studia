@@ -1,11 +1,11 @@
 import json
 from groq import Groq
-from django.shortcuts import render, redirect
-from django.contrib.auth import authenticate, login, logout
+from django.contrib.auth import authenticate, login, logout, update_session_auth_hash
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.models import User
 from django.db.models import Q
 from django.http import JsonResponse
+from django.shortcuts import render, redirect
 from django.utils.text import slugify
 from django.views.decorators.http import require_POST
 from django.conf import settings
@@ -111,6 +111,39 @@ def register_view(request):
 def logout_view(request):
     logout(request)
     return redirect('home')
+
+
+@login_required(login_url='login')
+def profil_view(request):
+    erreur = None
+    succes = None
+    user = request.user
+
+    if request.method == 'POST':
+        prenom = request.POST.get('prenom', '').strip()
+        nom = request.POST.get('nom', '').strip()
+        email = request.POST.get('email', '').strip()
+        nouveau_mdp = request.POST.get('nouveau_mot_de_passe', '')
+        confirm_mdp = request.POST.get('confirmer_mot_de_passe', '')
+
+        if not prenom or not nom or not email:
+            erreur = "Prénom, nom et email sont obligatoires."
+        elif User.objects.filter(email=email).exclude(pk=user.pk).exists():
+            erreur = "Cet email est déjà utilisé par un autre compte."
+        elif nouveau_mdp and nouveau_mdp != confirm_mdp:
+            erreur = "Les mots de passe ne correspondent pas."
+        else:
+            user.first_name = prenom
+            user.last_name = nom
+            user.email = email
+            if nouveau_mdp:
+                user.set_password(nouveau_mdp)
+            user.save()
+            if nouveau_mdp:
+                update_session_auth_hash(request, user)
+            succes = "Tes informations ont été mises à jour."
+
+    return render(request, 'studia_app/profil.html', {'erreur': erreur, 'succes': succes})
 
 
 @login_required(login_url='login')

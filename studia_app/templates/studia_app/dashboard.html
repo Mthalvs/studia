@@ -25,9 +25,15 @@
     <header class="studia-header">
         <nav class="container d-flex justify-content-between align-items-center">
             <a href="{% url 'dashboard' %}" class="studia-logo">Studia</a>
-            <div class="d-flex align-items-center gap-3">
-                <span class="dashboard-username">{{ request.user.first_name }}</span>
-                <a href="{% url 'logout' %}" class="btn btn-outline-secondary btn-sm rounded-pill px-3">Déconnexion</a>
+            <div class="account-menu" id="account-menu">
+                <button type="button" class="account-menu-btn" id="account-menu-btn" aria-haspopup="true" aria-expanded="false">
+                    {{ request.user.first_name|slice:":1"|upper }}
+                </button>
+                <div class="account-menu-dropdown" id="account-menu-dropdown" hidden>
+                    <div class="account-menu-name">{{ request.user.first_name }} {{ request.user.last_name }}</div>
+                    <a href="{% url 'profil' %}" class="account-menu-item">Mon profil</a>
+                    <a href="{% url 'logout' %}" class="account-menu-item account-menu-item-danger">Déconnexion</a>
+                </div>
             </div>
         </nav>
     </header>
@@ -193,6 +199,24 @@
             overlay.hidden = false
             positionStep(0)
         }
+
+        const accountMenu = document.getElementById('account-menu')
+        const accountMenuBtn = document.getElementById('account-menu-btn')
+        const accountMenuDropdown = document.getElementById('account-menu-dropdown')
+
+        accountMenuBtn.addEventListener('click', (e) => {
+            e.stopPropagation()
+            const isOpen = !accountMenuDropdown.hidden
+            accountMenuDropdown.hidden = isOpen
+            accountMenuBtn.setAttribute('aria-expanded', String(!isOpen))
+        })
+
+        document.addEventListener('click', (e) => {
+            if (!accountMenu.contains(e.target)) {
+                accountMenuDropdown.hidden = true
+                accountMenuBtn.setAttribute('aria-expanded', 'false')
+            }
+        })
     </script>
 
 </body>

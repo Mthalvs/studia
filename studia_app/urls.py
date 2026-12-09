@@ -7,6 +7,7 @@ urlpatterns = [
     path('login/', views.login_view, name='login'),
     path('logout/', views.logout_view, name='logout'),
     path('register/', views.register_view, name='register'),
+    path('profil/', views.profil_view, name='profil'),
     path('dashboard/', views.dashboard_view, name='dashboard'),
     path('matiere/ajouter/', views.ajouter_matiere_view, name='ajouter_matiere'),
     path('matiere/<str:matiere>/supprimer/', views.supprimer_matiere_view, name='supprimer_matiere'),
