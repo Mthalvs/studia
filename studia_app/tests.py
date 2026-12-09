@@ -2,10 +2,12 @@ from unittest.mock import patch
 
 from django.contrib.auth.models import User
 from django.core.cache import cache
+from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import TestCase
 from django.urls import reverse
 
-from .models import Conversation
+from .models import Conversation, Matiere
+from .views import COULEURS_PALETTE
 
 
 class StudiaTests(TestCase):
@@ -175,3 +177,66 @@ class StudiaTests(TestCase):
             self.assertEqual(_ip_client(requete), '1.2.3.4')
         with override_settings(BEHIND_PROXY=False):
             self.assertEqual(_ip_client(requete), '10.0.0.1')
+
+    # Matières personnalisées
+    def test_ajout_matiere_perso(self):
+        self.client.login(username='matheo', password='12345678')
+        self.client.post(reverse('ajouter_matiere'), {'nom': 'Histoire de l\'art', 'couleur': '#0071e3'})
+        matiere = Matiere.objects.get(nom="Histoire de l'art")
+        self.assertEqual(matiere.utilisateur, self.user)
+        self.assertEqual(matiere.slug, 'histoire-de-lart')
+
+    def test_ajout_matiere_couleur_hors_palette_remplacee(self):
+        self.client.login(username='matheo', password='12345678')
+        self.client.post(reverse('ajouter_matiere'), {'nom': 'Chimie', 'couleur': 'url(javascript:alert(1))'})
+        self.assertIn(Matiere.objects.get(nom='Chimie').couleur, COULEURS_PALETTE)
+
+    def test_suppression_matiere_d_un_autre_interdite(self):
+        autre = User.objects.create_user(username='autre', password='12345678')
+        matiere = Matiere.objects.create(slug='secret', nom='Secret', couleur='#0071e3',
+                                         initiales='SE', description='x', utilisateur=autre)
+        self.client.login(username='matheo', password='12345678')
+        self.client.post(reverse('supprimer_matiere', args=['secret']))
+        self.assertTrue(Matiere.objects.filter(pk=matiere.pk).exists())
+
+    def test_chat_d_une_matiere_d_un_autre_redirige(self):
+        autre = User.objects.create_user(username='autre', password='12345678')
+        Matiere.objects.create(slug='secret', nom='Secret', couleur='#0071e3',
+                               initiales='SE', description='x', utilisateur=autre)
+        self.client.login(username='matheo', password='12345678')
+        self.assertRedirects(self.client.get(reverse('chat', args=['secret'])), reverse('dashboard'))
+
+    # Import de cours
+    def _upload(self, nom, contenu):
+        self.client.login(username='matheo', password='12345678')
+        return self.client.post(reverse('upload_cours', args=['maths']),
+                                {'cours': SimpleUploadedFile(nom, contenu)})
+
+    def test_import_cours_txt(self):
+        response = self._upload('cours.txt', 'Théorème de Pythagore'.encode())
+        self.assertEqual(response.status_code, 200)
+        conv = Conversation.objects.get(utilisateur=self.user, matiere_id='maths')
+        self.assertEqual(conv.cours_nom, 'cours.txt')
+        self.assertIn('Pythagore', conv.cours_texte)
+
+    def test_import_cours_pdf(self):
+        import fitz
+        doc = fitz.open()
+        doc.new_page().insert_text((72, 72), 'Derivees')
+        response = self._upload('cours.pdf', doc.tobytes())
+        self.assertEqual(response.status_code, 200)
+        self.assertIn('Derivees', Conversation.objects.get(utilisateur=self.user, matiere_id='maths').cours_texte)
+
+    def test_import_cours_format_refuse(self):
+        self.assertEqual(self._upload('virus.exe', b'MZ').status_code, 400)
+
+    def test_import_cours_trop_gros_refuse(self):
+        self.assertEqual(self._upload('gros.txt', b'a' * (10 * 1024 * 1024 + 1)).status_code, 400)
+
+    def test_import_cours_vide_refuse(self):
+        self.assertEqual(self._upload('vide.txt', b'   ').status_code, 400)
+
+    def test_retirer_cours(self):
+        self._upload('cours.txt', b'contenu')
+        self.client.post(reverse('retirer_cours', args=['maths']))
+        self.assertIsNone(Conversation.objects.get(utilisateur=self.user, matiere_id='maths').cours_texte)

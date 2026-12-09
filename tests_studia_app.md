@@ -1,6 +1,6 @@
 # Explication des tests de `studia_app`
 
-Ce fichier explique ce que vérifie `studia_app/tests.py` (21 tests, classe `StudiaTests`).
+Ce fichier explique ce que vérifie `studia_app/tests.py` (31 tests, classe `StudiaTests`).
 
 ## Lancer les tests
 
@@ -58,6 +58,26 @@ Avant chaque test, un utilisateur `matheo` (mot de passe `12345678`) est créé 
 | `test_profil_email_deja_utilise` | Un email déjà pris par un autre compte est refusé (« déjà utilisé »). |
 | `test_profil_mots_de_passe_differents` | Si les deux mots de passe diffèrent, l'erreur s'affiche et l'ancien mot de passe reste valide. |
 | `test_profil_changement_mdp_garde_session` | Après un changement de mot de passe, le nouveau est valide et l'utilisateur reste connecté (`update_session_auth_hash`). |
+
+## Matières personnalisées
+
+| Test | Ce qu'il vérifie |
+|---|---|
+| `test_ajout_matiere_perso` | Une matière créée appartient à l'utilisateur et reçoit un slug propre. |
+| `test_ajout_matiere_couleur_hors_palette_remplacee` | Une couleur hors palette (valeur piégée) est remplacée par une couleur autorisée. |
+| `test_suppression_matiere_d_un_autre_interdite` | On ne peut pas supprimer la matière d'un autre utilisateur. |
+| `test_chat_d_une_matiere_d_un_autre_redirige` | On ne peut pas ouvrir le chat de la matière d'un autre. |
+
+## Import de cours
+
+| Test | Ce qu'il vérifie |
+|---|---|
+| `test_import_cours_txt` | Un fichier texte est importé et son contenu stocké. |
+| `test_import_cours_pdf` | Un PDF est lu (PyMuPDF) et son texte stocké. |
+| `test_import_cours_format_refuse` | Un format non autorisé (`.exe`) est refusé (400). |
+| `test_import_cours_trop_gros_refuse` | Un fichier de plus de 10 Mo est refusé (400). |
+| `test_import_cours_vide_refuse` | Un fichier sans texte est refusé (400). |
+| `test_retirer_cours` | Le cours importé peut être retiré de la conversation. |
 
 ## Sécurité : validation des mots de passe
 

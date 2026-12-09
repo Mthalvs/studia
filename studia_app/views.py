@@ -1,3 +1,4 @@
+"""Vues de Studia : authentification, matières, import de cours et chat avec l'assistant IA."""
 import json
 import logging
 
@@ -31,6 +32,9 @@ COULEURS_PALETTE = [
 
 
 def _matiere_visible(request, slug):
+    """Renvoie la matière `slug` si elle est commune ou appartient à l'utilisateur, sinon None.
+
+    Garantit qu'un utilisateur n'accède jamais aux matières d'un autre (contrôle d'accès)."""
     return Matiere.objects.filter(
         Q(utilisateur__isnull=True) | Q(utilisateur=request.user),
         slug=slug,
@@ -38,6 +42,7 @@ def _matiere_visible(request, slug):
 
 
 def _generer_slug(nom):
+    """Construit un identifiant unique (slug) à partir du nom, en suffixant -2, -3... si besoin."""
     base = slugify(nom) or 'matiere'
     slug = base
     i = 2
@@ -48,6 +53,7 @@ def _generer_slug(nom):
 
 
 def _generer_initiales(nom):
+    """Déduit les initiales affichées sur la pastille de la matière (2 lettres)."""
     mots = nom.split()
     if len(mots) >= 2:
         return (mots[0][0] + mots[1][0]).upper()
@@ -64,6 +70,7 @@ def _ip_client(request):
 
 
 def _erreur_mot_de_passe(password, user=None):
+    """Renvoie le message d'erreur des validateurs Django, ou None si le mot de passe est valide."""
     try:
         validate_password(password, user)
     except ValidationError as e:
@@ -72,14 +79,20 @@ def _erreur_mot_de_passe(password, user=None):
 
 
 def home(request):
+    """Page d'accueil publique."""
     return render(request, 'studia_app/home.html')
 
 
 def discover(request):
+    """Page de présentation publique de Studia."""
     return render(request, 'studia_app/discover.html')
 
 
 def login_view(request):
+    """Connexion par nom d'utilisateur ou email.
+
+    Sécurité : message d'erreur unique, blocage après LOGIN_MAX_ECHECS échecs
+    (par identifiant et par IP) et journalisation des échecs."""
     erreur = None
 
     if request.method == 'POST':
@@ -115,6 +128,7 @@ def login_view(request):
 
 
 def register_view(request):
+    """Inscription : champs obligatoires, unicité du nom et de l'email, mot de passe validé."""
     erreur = None
 
     if request.method == 'POST':
@@ -152,12 +166,16 @@ def register_view(request):
 
 @require_POST
 def logout_view(request):
+    """Déconnexion. POST uniquement, pour éviter une déconnexion forcée depuis un autre site."""
     logout(request)
     return redirect('home')
 
 
 @login_required(login_url='login')
 def profil_view(request):
+    """Modification des informations personnelles et du mot de passe.
+
+    La session reste ouverte après un changement de mot de passe."""
     erreur = None
     succes = None
     user = request.user
@@ -193,6 +211,7 @@ def profil_view(request):
 
 @login_required(login_url='login')
 def dashboard_view(request):
+    """Tableau de bord : matières de l'utilisateur, dernière activité et matière la plus récente."""
     matieres = list(Matiere.objects.filter(Q(utilisateur__isnull=True) | Q(utilisateur=request.user)))
     conversations = {
         c.matiere_id: c
@@ -216,6 +235,7 @@ def dashboard_view(request):
 @login_required(login_url='login')
 @require_POST
 def ajouter_matiere_view(request):
+    """Crée une matière personnalisée (couleur limitée à la palette, initiales saisies ou déduites)."""
     nom = request.POST.get('nom', '').strip()
     if nom:
         slug = _generer_slug(nom)
@@ -240,12 +260,14 @@ def ajouter_matiere_view(request):
 @login_required(login_url='login')
 @require_POST
 def supprimer_matiere_view(request, matiere):
+    """Supprime une matière personnalisée. Les matières communes et celles des autres sont intouchables."""
     Matiere.objects.filter(slug=matiere, utilisateur=request.user).delete()
     return redirect('dashboard')
 
 
 @login_required(login_url='login')
 def chat_view(request, matiere):
+    """Affiche le chat d'une matière avec l'historique de la conversation (créée si absente)."""
     matiere_obj = _matiere_visible(request, matiere)
     if not matiere_obj:
         return redirect('dashboard')
@@ -268,6 +290,9 @@ def chat_view(request, matiere):
 @login_required(login_url='login')
 @require_POST
 def upload_cours_view(request, matiere):
+    """Importe un cours (PDF ou .txt, 10 Mo max) et stocke son texte (30 000 caractères max).
+
+    Le texte sert de contexte à l'assistant dans le chat."""
     matiere_obj = _matiere_visible(request, matiere)
     if not matiere_obj:
         return JsonResponse({'error': 'Matière inconnue'}, status=404)
@@ -311,6 +336,7 @@ def upload_cours_view(request, matiere):
 @login_required(login_url='login')
 @require_POST
 def retirer_cours_view(request, matiere):
+    """Retire le cours importé de la conversation de l'utilisateur."""
     Conversation.objects.filter(utilisateur=request.user, matiere_id=matiere).update(
         cours_nom=None,
         cours_texte=None,
@@ -321,6 +347,10 @@ def retirer_cours_view(request, matiere):
 @login_required(login_url='login')
 @require_POST
 def chat_message_view(request, matiere):
+    """Envoie un message à l'assistant (API Groq) et enregistre l'échange.
+
+    Limité à CHAT_MAX_PAR_MINUTE messages par minute et CHAT_MAX_PAR_JOUR par jour.
+    En cas d'échec de l'API, renvoie un message générique (le détail va dans les logs)."""
     matiere_obj = _matiere_visible(request, matiere)
     if not matiere_obj:
         return JsonResponse({'error': 'Matière inconnue'}, status=404)
