@@ -54,3 +54,45 @@ class StudiaTests(TestCase):
         self.client.login(username='matheo', password='12345678')
         response = self.client.get(reverse('chat', args=['musique']))
         self.assertRedirects(response, reverse('dashboard'))
+
+    # Profil
+    def test_profil_necessite_connexion(self):
+        response = self.client.get(reverse('profil'))
+        self.assertRedirects(response, '/login/?next=/profil/')
+
+    def test_profil_modifie_infos(self):
+        self.client.login(username='matheo', password='12345678')
+        self.client.post(reverse('profil'), {
+            'prenom': 'Jean', 'nom': 'Dupont', 'email': 'jean@test.com',
+        })
+        self.user.refresh_from_db()
+        self.assertEqual((self.user.first_name, self.user.last_name, self.user.email),
+                         ('Jean', 'Dupont', 'jean@test.com'))
+
+    def test_profil_email_deja_utilise(self):
+        User.objects.create_user(username='autre', password='12345678', email='autre@test.com')
+        self.client.login(username='matheo', password='12345678')
+        response = self.client.post(reverse('profil'), {
+            'prenom': 'Matheo', 'nom': 'A', 'email': 'autre@test.com',
+        })
+        self.assertContains(response, 'déjà utilisé')
+
+    def test_profil_mots_de_passe_differents(self):
+        self.client.login(username='matheo', password='12345678')
+        response = self.client.post(reverse('profil'), {
+            'prenom': 'Matheo', 'nom': 'A', 'email': 'matheo@test.com',
+            'nouveau_mot_de_passe': 'abc', 'confirmer_mot_de_passe': 'xyz',
+        })
+        self.assertContains(response, 'ne correspondent pas')
+        self.user.refresh_from_db()
+        self.assertTrue(self.user.check_password('12345678'))
+
+    def test_profil_changement_mdp_garde_session(self):
+        self.client.login(username='matheo', password='12345678')
+        self.client.post(reverse('profil'), {
+            'prenom': 'Matheo', 'nom': 'A', 'email': 'matheo@test.com',
+            'nouveau_mot_de_passe': 'nouveau456', 'confirmer_mot_de_passe': 'nouveau456',
+        })
+        self.user.refresh_from_db()
+        self.assertTrue(self.user.check_password('nouveau456'))
+        self.assertEqual(self.client.get(reverse('dashboard')).status_code, 200)
