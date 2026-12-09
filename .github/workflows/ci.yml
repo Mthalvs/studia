@@ -1,0 +1,59 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  qualite-et-tests:
+    runs-on: ubuntu-latest
+
+    services:
+      mysql:
+        image: mysql:8.0
+        env:
+          MYSQL_ROOT_PASSWORD: ci-password
+          MYSQL_DATABASE: studia_ci
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h localhost"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=10
+
+    env:
+      DEBUG: "True"
+      SECRET_KEY: cle-de-test-ci-uniquement
+      DB_NAME: studia_ci
+      DB_USER: root
+      DB_PASSWORD: ci-password
+      DB_HOST: 127.0.0.1
+      DB_PORT: 3306
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+          cache: pip
+
+      - name: Dépendances système (client MySQL)
+        run: sudo apt-get update && sudo apt-get install -y libmysqlclient-dev pkg-config
+
+      - name: Installer les dépendances
+        run: pip install -r requirements.txt ruff pip-audit
+
+      - name: Qualité du code (ruff)
+        run: ruff check .
+
+      - name: Vérification Django
+        run: python manage.py check
+
+      - name: Tests
+        run: python manage.py test studia_app -v 2
+
+      - name: Audit des dépendances (pip-audit)
+        run: pip-audit --local --skip-editable

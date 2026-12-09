@@ -1,20 +1,21 @@
 import json
 import logging
-from groq import Groq
+
+from django.conf import settings
 from django.contrib.auth import authenticate, login, logout, update_session_auth_hash
 from django.contrib.auth.decorators import login_required
+from django.contrib.auth.models import User
 from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError
-from django.contrib.auth.models import User
 from django.db.models import Q
 from django.http import JsonResponse
-from django.shortcuts import render, redirect
+from django.shortcuts import redirect, render
 from django.utils.text import slugify
 from django.views.decorators.http import require_POST
-from django.conf import settings
+from groq import Groq
 
 from . import ratelimit
-from .models import Conversation, Message, Matiere
+from .models import Conversation, Matiere, Message
 
 logger = logging.getLogger(__name__)
 
@@ -369,7 +370,7 @@ Si la question porte sur quelque chose absent du cours, dis-le clairement."""
         )
         ai_response = completion.choices[0].message.content
 
-    except Exception as e:
+    except Exception:
         logger.exception('Erreur appel Groq')
         return JsonResponse({'error': "L'assistant est momentanément indisponible. Réessaie dans un instant."}, status=500)
 

@@ -1,0 +1,5 @@
+exclude = ["env", "staticfiles", "migrations", "*/vendor/*"]
+
+[lint]
+select = ["E", "F", "I"]
+ignore = ["E501"]  # longueur de ligne : non bloquante
