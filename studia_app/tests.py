@@ -164,3 +164,14 @@ class StudiaTests(TestCase):
                 statuts.append(r.status_code)
         self.assertEqual(statuts[:10], [200] * 10)
         self.assertEqual(statuts[10:], [429, 429])
+
+    # Déploiement : IP du client derrière le proxy
+    def test_ip_client_lue_derriere_proxy(self):
+        from django.test import RequestFactory, override_settings
+
+        from .views import _ip_client
+        requete = RequestFactory().get('/', HTTP_X_FORWARDED_FOR='1.2.3.4', REMOTE_ADDR='10.0.0.1')
+        with override_settings(BEHIND_PROXY=True):
+            self.assertEqual(_ip_client(requete), '1.2.3.4')
+        with override_settings(BEHIND_PROXY=False):
+            self.assertEqual(_ip_client(requete), '10.0.0.1')

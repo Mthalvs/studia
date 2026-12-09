@@ -1,0 +1,8 @@
+# Caddy obtient et renouvelle seul le certificat HTTPS (Let's Encrypt) pour DOMAIN.
+{$DOMAIN} {
+	encode gzip
+	reverse_proxy web:8000 {
+		# On écrase l'en-tête : seul Caddy peut dire quelle est l'IP du client.
+		header_up X-Forwarded-For {remote_host}
+	}
+}

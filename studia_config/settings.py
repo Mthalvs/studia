@@ -98,6 +98,14 @@ CACHES = {
 
 GROQ_API_KEY = os.environ.get('GROQ_API_KEY', '')
 
+CSRF_TRUSTED_ORIGINS = [o.strip() for o in os.environ.get('CSRF_TRUSTED_ORIGINS', '').split(',') if o.strip()]
+
+# Derrière un reverse proxy TLS (Caddy) : l'application lit l'IP et le schéma transmis par lui.
+BEHIND_PROXY = os.environ.get('BEHIND_PROXY', 'False') == 'True'
+if BEHIND_PROXY:
+    SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
+    SECURE_HSTS_SECONDS = int(os.environ.get('HSTS_SECONDS', '3600'))
+
 if not DEBUG:
     SESSION_COOKIE_SECURE = os.environ.get('SECURE_COOKIES', 'True') == 'True'
     CSRF_COOKIE_SECURE = SESSION_COOKIE_SECURE

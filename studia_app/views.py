@@ -54,6 +54,15 @@ def _generer_initiales(nom):
     return nom[:2].capitalize()
 
 
+def _ip_client(request):
+    """IP du client. Derrière notre proxy de confiance (Caddy), il écrase X-Forwarded-For."""
+    if settings.BEHIND_PROXY:
+        forwarded = request.META.get('HTTP_X_FORWARDED_FOR', '')
+        if forwarded:
+            return forwarded.split(',')[-1].strip()
+    return request.META.get('REMOTE_ADDR', '')
+
+
 def _erreur_mot_de_passe(password, user=None):
     try:
         validate_password(password, user)
@@ -76,7 +85,7 @@ def login_view(request):
     if request.method == 'POST':
         identifiant = (request.POST.get('identifiant') or '').strip()
         password = request.POST.get('password')
-        ip = request.META.get('REMOTE_ADDR', '')
+        ip = _ip_client(request)
         cle_compte = f'login:compte:{identifiant.lower()}'
         cle_ip = f'login:ip:{ip}'
 

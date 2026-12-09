@@ -1,6 +1,6 @@
 # Explication des tests de `studia_app`
 
-Ce fichier explique ce que vérifie `studia_app/tests.py` (20 tests, classe `StudiaTests`).
+Ce fichier explique ce que vérifie `studia_app/tests.py` (21 tests, classe `StudiaTests`).
 
 ## Lancer les tests
 
@@ -82,6 +82,12 @@ Le cache est vidé dans `setUp` pour que les compteurs d'un test n'influencent p
 | `test_login_bloque_apres_echecs_repetes` | Après 5 échecs, la connexion renvoie `429`, même avec le bon mot de passe. |
 | `test_login_reussi_reinitialise_compteur` | Une connexion réussie remet le compteur d'échecs à zéro. |
 | `test_chat_limite_de_debit` | L'API Groq est simulée (`patch`) : 10 messages passent, les suivants reçoivent `429`. |
+
+## Déploiement
+
+| Test | Ce qu'il vérifie |
+|---|---|
+| `test_ip_client_lue_derriere_proxy` | Derrière le proxy, l'IP vient de `X-Forwarded-For` ; sinon de `REMOTE_ADDR`. |
 
 ## Résumé
 
