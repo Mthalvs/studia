@@ -35,7 +35,7 @@ Légende : ✅ traité · 🟡 partiel · ❌ non traité
 | État | Mesure |
 |---|---|
 | ✅ | Limites de taille : fichier ≤ 10 Mo, formats PDF/txt uniquement, texte du cours tronqué à 30 000 caractères, historique envoyé à l'IA limité à 20 messages. |
-| ❌ | Pas de limitation de débit sur le chat : un utilisateur peut consommer le quota de l'API Groq. |
+| ✅ | Limitation de débit sur le chat : 10 messages par minute et 200 par jour et par utilisateur (HTTP 429), pour protéger le quota de l'API Groq. Compteurs stockés dans le cache en base, donc partagés entre les workers. |
 
 ## A05 – Security Misconfiguration
 
@@ -63,7 +63,7 @@ Légende : ✅ traité · 🟡 partiel · ❌ non traité
 | ✅ | Politique de mot de passe Django appliquée à l'inscription et au changement de mot de passe (longueur, mots de passe courants, tout numérique, similarité avec le profil). |
 | ✅ | Message de connexion unique « Identifiant ou mot de passe incorrect ». |
 | ✅ | Après un changement de mot de passe, la session reste valide (`update_session_auth_hash`). |
-| ❌ | Pas de blocage après des échecs répétés (brute force). Solution possible : `django-axes`. |
+| ✅ | Anti brute force : après 5 échecs en 15 minutes sur un identifiant (ou 20 depuis une même IP), la connexion est bloquée (HTTP 429), même avec le bon mot de passe. Un succès remet le compteur à zéro. |
 | 🟡 | L'inscription indique si un nom d'utilisateur ou un email existe déjà, ce qui permet d'énumérer des comptes. |
 | ❌ | Pas d'authentification multifacteur. |
 
@@ -80,7 +80,8 @@ Légende : ✅ traité · 🟡 partiel · ❌ non traité
 | État | Mesure |
 |---|---|
 | ✅ | Les erreurs de l'API IA sont journalisées (`logger.exception`) et le client reçoit un message générique, sans détail technique. |
-| ❌ | Pas de journalisation des connexions échouées ni d'alertes. |
+| ✅ | Les échecs de connexion et les blocages sont journalisés (`logger.warning`, avec identifiant et IP). |
+| 🟡 | Pas d'alerte automatique ni de centralisation des logs. |
 
 ## A10 – Server-Side Request Forgery
 
@@ -90,12 +91,12 @@ Légende : ✅ traité · 🟡 partiel · ❌ non traité
 
 ## Synthèse et priorités
 
-Traité : contrôle d'accès (dont logout en POST), injections (SQL et XSS), mots de passe, configuration de production, exposition de MySQL, dépendances vulnérables, erreurs.
+Traité : contrôle d'accès (dont logout en POST), injections (SQL et XSS), mots de passe, configuration de production, exposition de MySQL, dépendances vulnérables, anti brute force, limitation de débit du chat, journalisation des échecs, erreurs.
 
 À faire, par priorité :
-1. Limiter les tentatives de connexion (A07) et le débit du chat (A04).
-2. Utiliser un utilisateur MySQL dédié plutôt que `root` (A05).
-3. Activer HTTPS et HSTS lors du déploiement (A02).
-4. Journaliser les échecs de connexion (A09) et automatiser `pip-audit` (A06).
+1. Utiliser un utilisateur MySQL dédié plutôt que `root` (A05).
+2. Activer HTTPS et HSTS lors du déploiement (A02). Derrière un reverse proxy, il faudra aussi lire l'IP réelle du client (`X-Forwarded-For`), sinon la limite par IP s'applique au proxy.
+3. Automatiser `pip-audit` (A06) et mettre en place des alertes sur les logs (A09).
+4. Authentification multifacteur et anti-énumération à l'inscription (A07).
 
 Vérification technique : `python manage.py check --deploy` liste les réglages de sécurité Django manquants.

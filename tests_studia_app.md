@@ -1,6 +1,6 @@
 # Explication des tests de `studia_app`
 
-Ce fichier explique ce que vérifie `studia_app/tests.py` (17 tests, classe `StudiaTests`).
+Ce fichier explique ce que vérifie `studia_app/tests.py` (20 tests, classe `StudiaTests`).
 
 ## Lancer les tests
 
@@ -72,6 +72,16 @@ Avant chaque test, un utilisateur `matheo` (mot de passe `12345678`) est créé 
 |---|---|
 | `test_logout_refuse_get` | `GET /logout/` renvoie `405` et la session reste ouverte. |
 | `test_logout_post_deconnecte` | Un `POST` déconnecte et redirige vers l'accueil. |
+
+## Sécurité : limitation de débit
+
+Le cache est vidé dans `setUp` pour que les compteurs d'un test n'influencent pas les autres.
+
+| Test | Ce qu'il vérifie |
+|---|---|
+| `test_login_bloque_apres_echecs_repetes` | Après 5 échecs, la connexion renvoie `429`, même avec le bon mot de passe. |
+| `test_login_reussi_reinitialise_compteur` | Une connexion réussie remet le compteur d'échecs à zéro. |
+| `test_chat_limite_de_debit` | L'API Groq est simulée (`patch`) : 10 messages passent, les suivants reçoivent `429`. |
 
 ## Résumé
 

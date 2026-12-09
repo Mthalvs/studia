@@ -1,3 +1,6 @@
+from unittest.mock import patch
+
+from django.core.cache import cache
 from django.test import TestCase
 from django.urls import reverse
 from django.contrib.auth.models import User
@@ -8,6 +11,7 @@ from .models import Conversation
 class StudiaTests(TestCase):
 
     def setUp(self):
+        cache.clear()
         self.user = User.objects.create_user(
             username='matheo', password='12345678',
             email='matheo@test.com', first_name='Matheo',
@@ -127,3 +131,36 @@ class StudiaTests(TestCase):
         response = self.client.post(reverse('logout'))
         self.assertRedirects(response, reverse('home'))
         self.assertEqual(self.client.get(reverse('dashboard')).status_code, 302)
+
+    # Sécurité : limitation de débit
+    def test_login_bloque_apres_echecs_repetes(self):
+        for _ in range(5):
+            self.client.post(reverse('login'), {'identifiant': 'matheo', 'password': 'faux'})
+        # même avec le bon mot de passe, le compte est temporairement bloqué
+        response = self.client.post(reverse('login'), {'identifiant': 'matheo', 'password': '12345678'})
+        self.assertEqual(response.status_code, 429)
+        self.assertContains(response, 'Trop de tentatives', status_code=429)
+
+    def test_login_reussi_reinitialise_compteur(self):
+        for _ in range(3):
+            self.client.post(reverse('login'), {'identifiant': 'matheo', 'password': 'faux'})
+        self.client.post(reverse('login'), {'identifiant': 'matheo', 'password': '12345678'})
+        self.client.logout()
+        for _ in range(3):
+            self.client.post(reverse('login'), {'identifiant': 'matheo', 'password': 'faux'})
+        response = self.client.post(reverse('login'), {'identifiant': 'matheo', 'password': '12345678'})
+        self.assertRedirects(response, reverse('dashboard'))
+
+    def test_chat_limite_de_debit(self):
+        self.client.login(username='matheo', password='12345678')
+        statuts = []
+        with patch('studia_app.views.Groq') as groq:
+            groq.return_value.chat.completions.create.return_value.choices = [
+                type('C', (), {'message': type('M', (), {'content': 'ok'})()})()
+            ]
+            for _ in range(12):
+                r = self.client.post(reverse('chat_message', args=['maths']),
+                                     data='{"message": "salut"}', content_type='application/json')
+                statuts.append(r.status_code)
+        self.assertEqual(statuts[:10], [200] * 10)
+        self.assertEqual(statuts[10:], [429, 429])

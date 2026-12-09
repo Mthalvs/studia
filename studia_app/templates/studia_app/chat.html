@@ -178,7 +178,7 @@
                 if (data.response) {
                     appendMessage('assistant', data.response)
                 } else {
-                    appendMessage('assistant', "Une erreur s'est produite. Réessaie.")
+                    appendMessage('assistant', data.error || "Une erreur s'est produite. Réessaie.")
                 }
             } catch {
                 hideTypingIndicator()

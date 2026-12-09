@@ -13,9 +13,15 @@ from django.utils.text import slugify
 from django.views.decorators.http import require_POST
 from django.conf import settings
 
+from . import ratelimit
 from .models import Conversation, Message, Matiere
 
 logger = logging.getLogger(__name__)
+
+LOGIN_MAX_ECHECS = 5
+LOGIN_FENETRE = 15 * 60
+CHAT_MAX_PAR_MINUTE = 10
+CHAT_MAX_PAR_JOUR = 200
 
 COULEURS_PALETTE = [
     '#0071e3', '#5856d6', '#ff9500', '#34c759', '#ff3b30',
@@ -67,24 +73,33 @@ def login_view(request):
     erreur = None
 
     if request.method == 'POST':
-        identifiant = request.POST.get('identifiant')
+        identifiant = (request.POST.get('identifiant') or '').strip()
         password = request.POST.get('password')
+        ip = request.META.get('REMOTE_ADDR', '')
+        cle_compte = f'login:compte:{identifiant.lower()}'
+        cle_ip = f'login:ip:{ip}'
+
+        if ratelimit.est_bloque(cle_compte, LOGIN_MAX_ECHECS) or ratelimit.est_bloque(cle_ip, LOGIN_MAX_ECHECS * 4):
+            logger.warning('Connexion bloquée (trop d\'échecs) ip=%s', ip)
+            erreur = "Trop de tentatives. Réessaie dans quelques minutes."
+            return render(request, 'studia_app/login.html', {'erreur': erreur}, status=429)
+
         username = identifiant
-
         if '@' in identifiant:
-            try:
-                user_obj = User.objects.get(email=identifiant)
+            user_obj = User.objects.filter(email=identifiant).first()
+            if user_obj:
                 username = user_obj.username
-            except User.DoesNotExist:
-                erreur = "Identifiant ou mot de passe incorrect."
 
-        if erreur is None:
-            user = authenticate(request, username=username, password=password)
-            if user is not None:
-                login(request, user)
-                return redirect('dashboard')
-            else:
-                erreur = "Identifiant ou mot de passe incorrect."
+        user = authenticate(request, username=username, password=password)
+        if user is not None:
+            ratelimit.reinitialiser(cle_compte)
+            login(request, user)
+            return redirect('dashboard')
+
+        ratelimit.echec(cle_compte, LOGIN_FENETRE)
+        ratelimit.echec(cle_ip, LOGIN_FENETRE)
+        logger.warning('Échec de connexion identifiant=%s ip=%s', identifiant, ip)
+        erreur = "Identifiant ou mot de passe incorrect."
 
     return render(request, 'studia_app/login.html', {'erreur': erreur})
 
@@ -299,6 +314,10 @@ def chat_message_view(request, matiere):
     matiere_obj = _matiere_visible(request, matiere)
     if not matiere_obj:
         return JsonResponse({'error': 'Matière inconnue'}, status=404)
+
+    if (ratelimit.depasse(f'chat:min:{request.user.pk}', CHAT_MAX_PAR_MINUTE, 60)
+            or ratelimit.depasse(f'chat:jour:{request.user.pk}', CHAT_MAX_PAR_JOUR, 24 * 3600)):
+        return JsonResponse({'error': 'Tu envoies trop de messages. Patiente un instant avant de réessayer.'}, status=429)
 
     try:
         data = json.loads(request.body)

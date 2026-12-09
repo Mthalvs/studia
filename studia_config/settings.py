@@ -88,6 +88,13 @@ STORAGES = {
     },
 }
 
+CACHES = {
+    'default': {
+        'BACKEND': 'django.core.cache.backends.db.DatabaseCache',
+        'LOCATION': 'studia_cache',
+    }
+}
+
 GROQ_API_KEY = os.environ.get('GROQ_API_KEY', '')
 
 if not DEBUG:
