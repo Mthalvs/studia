@@ -125,6 +125,7 @@ def register_view(request):
     return render(request, 'studia_app/register.html', {'erreur': erreur})
 
 
+@require_POST
 def logout_view(request):
     logout(request)
     return redirect('home')

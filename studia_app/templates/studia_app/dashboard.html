@@ -32,7 +32,10 @@
                 <div class="account-menu-dropdown" id="account-menu-dropdown" hidden>
                     <div class="account-menu-name">{{ request.user.first_name }} {{ request.user.last_name }}</div>
                     <a href="{% url 'profil' %}" class="account-menu-item">Mon profil</a>
-                    <a href="{% url 'logout' %}" class="account-menu-item account-menu-item-danger">Déconnexion</a>
+                    <form method="post" action="{% url 'logout' %}">
+                        {% csrf_token %}
+                        <button type="submit" class="account-menu-item account-menu-item-danger">Déconnexion</button>
+                    </form>
                 </div>
             </div>
         </nav>

@@ -115,3 +115,15 @@ class StudiaTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.user.refresh_from_db()
         self.assertTrue(self.user.check_password('12345678'))
+
+    # Sécurité : déconnexion uniquement en POST
+    def test_logout_refuse_get(self):
+        self.client.login(username='matheo', password='12345678')
+        self.assertEqual(self.client.get(reverse('logout')).status_code, 405)
+        self.assertEqual(self.client.get(reverse('dashboard')).status_code, 200)
+
+    def test_logout_post_deconnecte(self):
+        self.client.login(username='matheo', password='12345678')
+        response = self.client.post(reverse('logout'))
+        self.assertRedirects(response, reverse('home'))
+        self.assertEqual(self.client.get(reverse('dashboard')).status_code, 302)
