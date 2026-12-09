@@ -96,3 +96,22 @@ class StudiaTests(TestCase):
         self.user.refresh_from_db()
         self.assertTrue(self.user.check_password('nouveau456'))
         self.assertEqual(self.client.get(reverse('dashboard')).status_code, 200)
+
+    # Sécurité : validation des mots de passe
+    def test_inscription_refuse_mot_de_passe_faible(self):
+        response = self.client.post(reverse('register'), {
+            'prenom': 'Jean', 'nom': 'Dupont', 'username': 'jean',
+            'email': 'jean@test.com', 'password': '123', 'confirm_password': '123',
+        })
+        self.assertEqual(response.status_code, 200)
+        self.assertFalse(User.objects.filter(username='jean').exists())
+
+    def test_profil_refuse_mot_de_passe_faible(self):
+        self.client.login(username='matheo', password='12345678')
+        response = self.client.post(reverse('profil'), {
+            'prenom': 'Matheo', 'nom': 'A', 'email': 'matheo@test.com',
+            'nouveau_mot_de_passe': '123', 'confirmer_mot_de_passe': '123',
+        })
+        self.assertEqual(response.status_code, 200)
+        self.user.refresh_from_db()
+        self.assertTrue(self.user.check_password('12345678'))

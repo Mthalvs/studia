@@ -86,6 +86,7 @@
     {{ historique|json_script:"chat-history" }}
 
     <script src="{% static 'studia_app/vendor/marked.min.js' %}"></script>
+    <script src="{% static 'studia_app/vendor/purify.min.js' %}"></script>
     <script>
         marked.setOptions({ breaks: true })
 
@@ -121,7 +122,7 @@
             const bubble = document.createElement('div')
             if (role === 'assistant') {
                 bubble.className = 'chat-bubble ai'
-                bubble.innerHTML = marked.parse(content)
+                bubble.innerHTML = DOMPurify.sanitize(marked.parse(content))
             } else {
                 bubble.className = 'chat-bubble user'
                 bubble.textContent = content

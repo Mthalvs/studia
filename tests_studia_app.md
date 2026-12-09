@@ -1,6 +1,6 @@
 # Explication des tests de `studia_app`
 
-Ce fichier explique ce que vérifie `studia_app/tests.py` (13 tests, classe `StudiaTests`).
+Ce fichier explique ce que vérifie `studia_app/tests.py` (15 tests, classe `StudiaTests`).
 
 ## Lancer les tests
 
@@ -59,6 +59,13 @@ Avant chaque test, un utilisateur `matheo` (mot de passe `12345678`) est créé 
 | `test_profil_mots_de_passe_differents` | Si les deux mots de passe diffèrent, l'erreur s'affiche et l'ancien mot de passe reste valide. |
 | `test_profil_changement_mdp_garde_session` | Après un changement de mot de passe, le nouveau est valide et l'utilisateur reste connecté (`update_session_auth_hash`). |
 
+## Sécurité : validation des mots de passe
+
+| Test | Ce qu'il vérifie |
+|---|---|
+| `test_inscription_refuse_mot_de_passe_faible` | Un mot de passe trop court ou trop simple est refusé à l'inscription (validateurs Django). |
+| `test_profil_refuse_mot_de_passe_faible` | Même règle au changement de mot de passe, l'ancien reste valide. |
+
 ## Résumé
 
-Les tests couvrent : accueil, inscription, connexion, protection des pages par authentification, création des conversations du chat et gestion du profil (modification des infos, unicité de l'email, changement de mot de passe).
+Les tests couvrent : accueil, inscription, connexion, protection des pages par authentification, création des conversations du chat et gestion du profil (modification des infos, unicité de l'email, changement de mot de passe) et validation de la robustesse des mots de passe.

@@ -1,7 +1,10 @@
 import json
+import logging
 from groq import Groq
 from django.contrib.auth import authenticate, login, logout, update_session_auth_hash
 from django.contrib.auth.decorators import login_required
+from django.contrib.auth.password_validation import validate_password
+from django.core.exceptions import ValidationError
 from django.contrib.auth.models import User
 from django.db.models import Q
 from django.http import JsonResponse
@@ -11,6 +14,8 @@ from django.views.decorators.http import require_POST
 from django.conf import settings
 
 from .models import Conversation, Message, Matiere
+
+logger = logging.getLogger(__name__)
 
 COULEURS_PALETTE = [
     '#0071e3', '#5856d6', '#ff9500', '#34c759', '#ff3b30',
@@ -40,6 +45,14 @@ def _generer_initiales(nom):
     if len(mots) >= 2:
         return (mots[0][0] + mots[1][0]).upper()
     return nom[:2].capitalize()
+
+
+def _erreur_mot_de_passe(password, user=None):
+    try:
+        validate_password(password, user)
+    except ValidationError as e:
+        return ' '.join(e.messages)
+    return None
 
 
 def home(request):
@@ -96,6 +109,10 @@ def register_view(request):
         elif User.objects.filter(email=email).exists():
             erreur = "Email déjà utilisé."
         else:
+            nouvel_user = User(username=username, email=email, first_name=prenom, last_name=nom)
+            erreur = _erreur_mot_de_passe(password, nouvel_user)
+
+        if erreur is None:
             User.objects.create_user(
                 username=username,
                 email=email,
@@ -132,6 +149,8 @@ def profil_view(request):
             erreur = "Cet email est déjà utilisé par un autre compte."
         elif nouveau_mdp and nouveau_mdp != confirm_mdp:
             erreur = "Les mots de passe ne correspondent pas."
+        elif nouveau_mdp and _erreur_mot_de_passe(nouveau_mdp, user):
+            erreur = _erreur_mot_de_passe(nouveau_mdp, user)
         else:
             user.first_name = prenom
             user.last_name = nom
@@ -331,9 +350,8 @@ Si la question porte sur quelque chose absent du cours, dis-le clairement."""
         ai_response = completion.choices[0].message.content
 
     except Exception as e:
-        import traceback
-        traceback.print_exc()
-        return JsonResponse({'error': f'Erreur IA : {str(e)}'}, status=500)
+        logger.exception('Erreur appel Groq')
+        return JsonResponse({'error': "L'assistant est momentanément indisponible. Réessaie dans un instant."}, status=500)
 
     Message.objects.create(conversation=conversation, role='user', contenu=user_message)
     Message.objects.create(conversation=conversation, role='assistant', contenu=ai_response)

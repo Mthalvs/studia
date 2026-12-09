@@ -26,6 +26,7 @@ services:
       DB_USER: root
       DB_PASSWORD: ${MYSQL_ROOT_PASSWORD}
       ALLOWED_HOSTS: localhost,127.0.0.1
+      SECURE_COOKIES: "False"  # test en HTTP local ; retirer derrière HTTPS
     depends_on:
       db:
         condition: service_healthy
