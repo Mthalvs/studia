@@ -56,5 +56,11 @@ jobs:
       - name: Tests
         run: python manage.py test studia_app -v 2
 
+      - name: Fichiers statiques en mode production
+        # Avec DEBUG=False, collectstatic échoue si un CSS/JS référence un fichier absent.
+        run: python manage.py collectstatic --noinput
+        env:
+          DEBUG: "False"
+
       - name: Audit des dépendances (pip-audit)
         run: pip-audit --local --skip-editable
