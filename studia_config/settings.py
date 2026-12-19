@@ -97,6 +97,8 @@ CACHES = {
 }
 
 GROQ_API_KEY = os.environ.get('GROQ_API_KEY', '')
+# Modèle configurable : Groq retire régulièrement d'anciens modèles (llama-3.3-70b-versatile l'a été en 08/2026).
+GROQ_MODEL = os.environ.get('GROQ_MODEL', 'openai/gpt-oss-120b')
 
 CSRF_TRUSTED_ORIGINS = [o.strip() for o in os.environ.get('CSRF_TRUSTED_ORIGINS', '').split(',') if o.strip()]
 

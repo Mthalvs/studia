@@ -404,7 +404,7 @@ Si la question porte sur quelque chose absent du cours, dis-le clairement."""
     try:
         client = Groq(api_key=settings.GROQ_API_KEY)
         completion = client.chat.completions.create(
-            model='llama-3.3-70b-versatile',
+            model=settings.GROQ_MODEL,
             messages=messages,
         )
         ai_response = completion.choices[0].message.content
