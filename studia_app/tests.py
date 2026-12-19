@@ -1,3 +1,4 @@
+import json
 from unittest.mock import patch
 
 from django.contrib.auth.models import User
@@ -265,6 +266,115 @@ class StudiaTests(TestCase):
             with self.assertRaises(CommandError):
                 call_command('charger_jeu_essai')
         self.assertFalse(User.objects.filter(username='lea.martin').exists())
+
+    # Tests aléatoires (fuzzing) : aucune entrée ne doit provoquer d'erreur serveur (5xx)
+    def _entrees_hostiles(self):
+        import random
+        alea = random.Random(42)  # graine fixe : le test est reproductible
+        fixes = [
+            '', ' ', 'a' * 10000, "' OR '1'='1", "'; DROP TABLE auth_user; --", '<script>alert(1)</script>',
+            '../../etc/passwd', '%00', '\x00', '{{7*7}}', '${7*7}', 'é😀日本語', '\n\r\n', '-1', '9' * 400,
+        ]
+        hasard = [''.join(chr(alea.choice([alea.randint(32, 126), alea.randint(0x80, 0x2FFF)]))
+                          for _ in range(alea.randint(1, 60))) for _ in range(25)]
+        return fixes + hasard
+
+    def test_fuzzing_formulaires_et_api_sans_erreur_serveur(self):
+        entrees = self._entrees_hostiles()
+        erreurs = []
+
+        def verifier(reponse, contexte, valeur):
+            if reponse.status_code >= 500:
+                erreurs.append((contexte, repr(valeur)[:40], reponse.status_code))
+
+        for valeur in entrees:
+            cache.clear()
+            self.client.logout()
+            verifier(self.client.post(reverse('register'), {
+                'prenom': valeur, 'nom': valeur, 'username': valeur, 'email': valeur,
+                'password': valeur, 'confirm_password': valeur}), 'register', valeur)
+            verifier(self.client.post(reverse('login'), {'identifiant': valeur, 'password': valeur}), 'login', valeur)
+
+            self.client.login(username='matheo', password='12345678')
+            verifier(self.client.post(reverse('profil'), {
+                'prenom': valeur, 'nom': valeur, 'email': valeur,
+                'nouveau_mot_de_passe': valeur, 'confirmer_mot_de_passe': valeur}), 'profil', valeur)
+            verifier(self.client.post(reverse('ajouter_matiere'), {
+                'nom': valeur, 'couleur': valeur, 'initiales': valeur}), 'ajouter_matiere', valeur)
+            with patch('studia_app.views.Groq') as groq:
+                groq.return_value.chat.completions.create.return_value.choices = [
+                    type('C', (), {'message': type('M', (), {'content': 'ok'})()})()
+                ]
+                cache.clear()
+                verifier(self.client.post(reverse('chat_message', args=['maths']),
+                                          data=json.dumps({'message': valeur}), content_type='application/json'),
+                         'chat_message', valeur)
+            for chemin in ('chat', 'chat_message', 'upload_cours'):
+                verifier(self.client.get(reverse(chemin, args=[valeur or 'x'])) if '/' not in valeur and valeur.strip() else
+                         self.client.get(reverse(chemin, args=['x'])), chemin, valeur)
+
+        # corps JSON invalide ou de mauvais type sur le chat
+        self.client.login(username='matheo', password='12345678')
+        for corps in ('', 'pas du json', '[]', '"texte"', '{"message": null}', '{"message": 123}', '{"message": ["a"]}'):
+            cache.clear()
+            reponse = self.client.post(reverse('chat_message', args=['maths']), data=corps, content_type='application/json')
+            verifier(reponse, 'chat_message corps', corps)
+
+        self.assertEqual(erreurs, [])
+
+    def test_fuzzing_import_de_cours_fichiers_corrompus(self):
+        self.client.login(username='matheo', password='12345678')
+        faux_fichiers = [
+            ('faux.pdf', b'ceci n est pas un pdf'), ('vide.pdf', b''), ('tronque.pdf', b'%PDF-1.4\n1 0 obj'),
+            ('binaire.txt', bytes(range(256)) * 10), ('latin1.txt', 'été'.encode('latin-1')),
+            ('..\\..\\evil.txt', b'contenu'), ('sans_extension', b'x'), ('double.pdf.exe', b'x'),
+            ('MAJUSCULES.PDF', b'pas un pdf'),
+        ]
+        erreurs = []
+        for nom, contenu in faux_fichiers:
+            reponse = self.client.post(reverse('upload_cours', args=['maths']),
+                                       {'cours': SimpleUploadedFile(nom, contenu)})
+            if reponse.status_code >= 500:
+                erreurs.append((nom, reponse.status_code))
+        self.assertEqual(erreurs, [])
+
+    # Régressions trouvées par le fuzzing
+    def test_inscription_sans_champs_ne_plante_pas(self):
+        response = self.client.post(reverse('register'), {})
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'Tous les champs sont obligatoires')
+
+    def test_inscription_refuse_email_invalide_et_valeurs_trop_longues(self):
+        base = {'prenom': 'Jean', 'nom': 'Dupont', 'username': 'jean',
+                'email': 'jean@test.com', 'password': 'mdp12345Xy', 'confirm_password': 'mdp12345Xy'}
+        for champ, valeur in [('email', 'pas-un-email'), ('prenom', 'a' * 151),
+                              ('username', 'a' * 151), ('username', 'nom avec espaces')]:
+            response = self.client.post(reverse('register'), {**base, champ: valeur})
+            self.assertEqual(response.status_code, 200, (champ, valeur[:10]))
+        self.assertFalse(User.objects.filter(email__in=['pas-un-email', 'jean@test.com']).exists())
+
+    def test_profil_prenom_trop_long_refuse_sans_erreur_serveur(self):
+        self.client.login(username='matheo', password='12345678')
+        response = self.client.post(reverse('profil'), {'prenom': 'a' * 151, 'nom': 'A', 'email': 'matheo@test.com'})
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, '150 caractères')
+        self.user.refresh_from_db()
+        self.assertEqual(self.user.first_name, 'Matheo')
+
+    def test_ajout_matiere_nom_tres_long_ne_plante_pas(self):
+        self.client.login(username='matheo', password='12345678')
+        response = self.client.post(reverse('ajouter_matiere'), {'nom': 'Très long nom ' * 50})
+        self.assertEqual(response.status_code, 302)
+        matiere = Matiere.objects.get(utilisateur=self.user)
+        self.assertLessEqual(len(matiere.slug), 50)
+        self.assertLessEqual(len(matiere.nom), 100)
+
+    def test_import_pdf_corrompu_refuse_proprement(self):
+        self.client.login(username='matheo', password='12345678')
+        response = self.client.post(reverse('upload_cours', args=['maths']),
+                                    {'cours': SimpleUploadedFile('faux.pdf', b'ceci n est pas un pdf')})
+        self.assertEqual(response.status_code, 400)
+        self.assertIn('illisible', response.json()['error'])
 
     # Transactions : l'échange est enregistré en entier ou pas du tout
     def test_chat_transaction_annule_tout_en_cas_d_erreur(self):

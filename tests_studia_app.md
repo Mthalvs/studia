@@ -1,6 +1,6 @@
 # Explication des tests de `studia_app`
 
-Ce fichier explique ce que vérifie `studia_app/tests.py` (31 tests, classe `StudiaTests`).
+Ce fichier explique ce que vérifie `studia_app/tests.py` (classe `StudiaTests`, 50 tests au 19/12/2026 : la liste complète par fonctionnalité est dans [plan_de_tests.md](plan_de_tests.md)).
 
 ## Lancer les tests
 

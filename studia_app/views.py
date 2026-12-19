@@ -8,6 +8,7 @@ from django.contrib.auth.decorators import login_required
 from django.contrib.auth.models import User
 from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError
+from django.core.validators import validate_email
 from django.db import transaction
 from django.db.models import Q
 from django.http import JsonResponse
@@ -44,8 +45,8 @@ def _matiere_visible(request, slug):
 
 
 def _generer_slug(nom):
-    """Construit un identifiant unique (slug) à partir du nom, en suffixant -2, -3... si besoin."""
-    base = slugify(nom) or 'matiere'
+    """Construit un identifiant unique (slug, 50 caractères max) à partir du nom, en suffixant -2, -3... si besoin."""
+    base = (slugify(nom) or 'matiere')[:40]  # marge pour le suffixe
     slug = base
     i = 2
     while Matiere.objects.filter(slug=slug).exists():
@@ -77,6 +78,26 @@ def _erreur_mot_de_passe(password, user=None):
         validate_password(password, user)
     except ValidationError as e:
         return ' '.join(e.messages)
+    return None
+
+
+def _erreur_identite(prenom, nom, email, username=None):
+    """Valide longueurs et formats avant écriture en base (évite une erreur 500 sur des valeurs trop longues).
+
+    Renvoie un message d'erreur, ou None si tout est valide."""
+    if len(prenom) > 150 or len(nom) > 150:
+        return "Le prénom et le nom doivent faire 150 caractères au maximum."
+    if len(email) > 254:
+        return "Adresse e-mail trop longue."
+    try:
+        validate_email(email)
+    except ValidationError:
+        return "Adresse e-mail invalide."
+    if username is not None:
+        try:
+            User._meta.get_field('username').run_validators(username)
+        except ValidationError:
+            return "Nom d'utilisateur invalide (150 caractères maximum : lettres, chiffres et @ . + - _)."
     return None
 
 
@@ -136,13 +157,15 @@ def register_view(request):
     if request.method == 'POST':
         prenom = request.POST.get('prenom', '').strip()
         nom = request.POST.get('nom', '').strip()
-        username = request.POST.get('username').strip()
-        email = request.POST.get('email').strip()
-        password = request.POST.get('password')
-        confirm_password = request.POST.get('confirm_password')
+        username = request.POST.get('username', '').strip()
+        email = request.POST.get('email', '').strip()
+        password = request.POST.get('password', '')
+        confirm_password = request.POST.get('confirm_password', '')
 
         if not prenom or not nom or not username or not email or not password:
             erreur = "Tous les champs sont obligatoires."
+        elif _erreur_identite(prenom, nom, email, username):
+            erreur = _erreur_identite(prenom, nom, email, username)
         elif password != confirm_password:
             erreur = "Les mots de passe ne correspondent pas."
         elif User.objects.filter(username=username).exists():
@@ -201,6 +224,8 @@ def profil_view(request):
 
         if not prenom or not nom or not email:
             erreur = "Prénom, nom et email sont obligatoires."
+        elif _erreur_identite(prenom, nom, email):
+            erreur = _erreur_identite(prenom, nom, email)
         elif User.objects.filter(email=email).exclude(pk=user.pk).exists():
             erreur = "Cet email est déjà utilisé par un autre compte."
         elif nouveau_mdp and nouveau_mdp != confirm_mdp:
@@ -272,7 +297,7 @@ def dashboard_view(request):
 @require_POST
 def ajouter_matiere_view(request):
     """Crée une matière personnalisée (couleur limitée à la palette, initiales saisies ou déduites)."""
-    nom = request.POST.get('nom', '').strip()
+    nom = request.POST.get('nom', '').strip()[:100]  # longueur maximale de la colonne
     if nom:
         slug = _generer_slug(nom)
 
@@ -345,10 +370,14 @@ def upload_cours_view(request, matiere):
 
     if nom.endswith('.pdf'):
         import fitz
-        doc = fitz.open(stream=fichier.read(), filetype='pdf')
-        for page in doc:
-            texte += page.get_text()
-        doc.close()
+        try:
+            doc = fitz.open(stream=fichier.read(), filetype='pdf')
+            for page in doc:
+                texte += page.get_text()
+            doc.close()
+        except Exception:
+            logger.warning("PDF illisible importé par l'utilisateur %s", request.user.pk)
+            return JsonResponse({'error': 'Ce PDF est illisible ou corrompu'}, status=400)
     elif nom.endswith('.txt'):
         texte = fichier.read().decode('utf-8', errors='ignore')
     else:
