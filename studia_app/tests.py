@@ -3,6 +3,8 @@ from unittest.mock import patch
 from django.contrib.auth.models import User
 from django.core.cache import cache
 from django.core.files.uploadedfile import SimpleUploadedFile
+from django.core.management import call_command
+from django.core.management.base import CommandError
 from django.test import TestCase
 from django.urls import reverse
 
@@ -245,6 +247,24 @@ class StudiaTests(TestCase):
         Conversation.objects.create(utilisateur=self.user, matiere=matiere)
         Conversation.objects.create(utilisateur=autre, matiere=matiere)
         self.assertEqual(Conversation.objects.filter(matiere=matiere).count(), 2)
+
+    # Jeu d'essai
+    def test_jeu_d_essai_charge_les_donnees_et_est_rejouable(self):
+        from io import StringIO
+        call_command('charger_jeu_essai', stdout=StringIO())
+        comptes = (User.objects.count(), Conversation.objects.count(), Message.objects.count())
+        call_command('charger_jeu_essai', stdout=StringIO())  # rejouable sans créer de doublons
+        self.assertEqual((User.objects.count(), Conversation.objects.count(), Message.objects.count()), comptes)
+        self.assertEqual(User.objects.filter(username__in=['lea.martin', 'hugo.bernard', 'sara.benali', 'nouveau.venu']).count(), 4)
+        self.assertTrue(self.client.login(username='lea.martin', password='EssaiStudia2026'))
+        self.assertEqual(Conversation.objects.get(utilisateur__username='lea.martin', matiere_id='maths').messages.count(), 6)
+
+    def test_jeu_d_essai_refuse_une_base_qui_n_est_pas_de_test(self):
+        from django.conf import settings
+        with patch.dict(settings.DATABASES['default'], {'NAME': 'studia_db'}):
+            with self.assertRaises(CommandError):
+                call_command('charger_jeu_essai')
+        self.assertFalse(User.objects.filter(username='lea.martin').exists())
 
     # Transactions : l'échange est enregistré en entier ou pas du tout
     def test_chat_transaction_annule_tout_en_cas_d_erreur(self):
