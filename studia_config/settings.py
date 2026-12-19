@@ -100,6 +100,10 @@ GROQ_API_KEY = os.environ.get('GROQ_API_KEY', '')
 # Modèle configurable : Groq retire régulièrement d'anciens modèles (llama-3.3-70b-versatile l'a été en 08/2026).
 GROQ_MODEL = os.environ.get('GROQ_MODEL', 'openai/gpt-oss-120b')
 
+# Mentions légales : renseignées dans l'environnement, jamais dans le dépôt public.
+LEGAL_EDITEUR_NOM = os.environ.get('LEGAL_EDITEUR_NOM', '')
+LEGAL_CONTACT_EMAIL = os.environ.get('LEGAL_CONTACT_EMAIL', '')
+
 CSRF_TRUSTED_ORIGINS = [o.strip() for o in os.environ.get('CSRF_TRUSTED_ORIGINS', '').split(',') if o.strip()]
 
 # Derrière un reverse proxy TLS (Caddy) : l'application lit l'IP et le schéma transmis par lui.

@@ -6,7 +6,7 @@ from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import TestCase
 from django.urls import reverse
 
-from .models import Conversation, Matiere
+from .models import Conversation, Matiere, Message
 from .views import COULEURS_PALETTE
 
 
@@ -166,6 +166,84 @@ class StudiaTests(TestCase):
                 statuts.append(r.status_code)
         self.assertEqual(statuts[:10], [200] * 10)
         self.assertEqual(statuts[10:], [429, 429])
+
+    # Mentions légales (RGPD)
+    def test_mentions_legales_publiques(self):
+        from django.test import override_settings
+        with override_settings(LEGAL_EDITEUR_NOM='Éditeur Test', LEGAL_CONTACT_EMAIL='contact@test.fr'):
+            response = self.client.get(reverse('mentions_legales'))
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'Éditeur Test')
+        self.assertContains(response, 'contact@test.fr')
+        self.assertContains(response, 'Groq')
+
+    def test_aucune_ressource_externe_sur_les_pages_publiques(self):
+        for nom in ('home', 'login', 'register'):
+            contenu = self.client.get(reverse(nom)).content.decode()
+            self.assertNotIn('unpkg.com', contenu)
+            self.assertNotIn('cdn.jsdelivr', contenu)
+
+    # Suppression du compte (droit à l'effacement)
+    def test_suppression_compte_mauvais_mot_de_passe(self):
+        self.client.login(username='matheo', password='12345678')
+        response = self.client.post(reverse('supprimer_compte'), {'mot_de_passe': 'faux'})
+        self.assertEqual(response.status_code, 400)
+        self.assertTrue(User.objects.filter(username='matheo').exists())
+
+    def test_suppression_compte_efface_toutes_les_donnees(self):
+        self.client.login(username='matheo', password='12345678')
+        matiere = Matiere.objects.create(slug='perso', nom='Perso', utilisateur=self.user)
+        conv = Conversation.objects.create(utilisateur=self.user, matiere=matiere, cours_texte='cours')
+        Message.objects.create(conversation=conv, role='user', contenu='salut')
+        autre = User.objects.create_user(username='autre', password='12345678')
+
+        response = self.client.post(reverse('supprimer_compte'), {'mot_de_passe': '12345678'})
+
+        self.assertRedirects(response, reverse('home'))
+        self.assertFalse(User.objects.filter(username='matheo').exists())
+        self.assertFalse(Matiere.objects.filter(slug='perso').exists())
+        self.assertEqual(Conversation.objects.count(), 0)
+        self.assertEqual(Message.objects.count(), 0)
+        self.assertTrue(User.objects.filter(pk=autre.pk).exists())
+        # la session est fermée
+        self.assertEqual(self.client.get(reverse('dashboard')).status_code, 302)
+
+    def test_suppression_compte_exige_post_et_connexion(self):
+        self.assertEqual(self.client.post(reverse('supprimer_compte'), {'mot_de_passe': 'x'}).status_code, 302)
+        self.client.login(username='matheo', password='12345678')
+        self.assertEqual(self.client.get(reverse('supprimer_compte')).status_code, 405)
+
+    def test_suppression_compte_limite_les_essais(self):
+        self.client.login(username='matheo', password='12345678')
+        for _ in range(5):
+            self.client.post(reverse('supprimer_compte'), {'mot_de_passe': 'faux'})
+        # même avec le bon mot de passe, le compte reste protégé après trop d'échecs
+        response = self.client.post(reverse('supprimer_compte'), {'mot_de_passe': '12345678'})
+        self.assertEqual(response.status_code, 400)
+        self.assertTrue(User.objects.filter(username='matheo').exists())
+
+    # Transactions : l'échange est enregistré en entier ou pas du tout
+    def test_chat_transaction_annule_tout_en_cas_d_erreur(self):
+        self.client.login(username='matheo', password='12345678')
+        creer = Message.objects.create
+        appels = {'n': 0}
+
+        def create_qui_echoue_au_second_appel(*args, **kwargs):
+            appels['n'] += 1
+            if appels['n'] == 2:
+                raise RuntimeError('panne base de données')
+            return creer(*args, **kwargs)
+
+        with patch('studia_app.views.Groq') as groq, \
+                patch.object(Message.objects, 'create', side_effect=create_qui_echoue_au_second_appel):
+            groq.return_value.chat.completions.create.return_value.choices = [
+                type('C', (), {'message': type('M', (), {'content': 'ok'})()})()
+            ]
+            with self.assertRaises(RuntimeError):
+                self.client.post(reverse('chat_message', args=['maths']),
+                                 data='{"message": "salut"}', content_type='application/json')
+
+        self.assertEqual(Message.objects.count(), 0)
 
     # Déploiement : IP du client derrière le proxy
     def test_ip_client_lue_derriere_proxy(self):

@@ -117,8 +117,9 @@
             </div>
         </section>
     </main>
+    <footer class="text-center small py-3"><a href="{% url 'mentions_legales' %}" class="text-muted">Mentions légales et confidentialité</a></footer>
 
-    <script src="https://unpkg.com/vue@3/dist/vue.global.prod.js"></script>
+    <script src="{% static 'studia_app/vendor/vue.global.prod.js' %}"></script>
     <script>
         const { createApp } = Vue
         createApp({

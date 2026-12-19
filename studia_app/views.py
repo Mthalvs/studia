@@ -8,6 +8,7 @@ from django.contrib.auth.decorators import login_required
 from django.contrib.auth.models import User
 from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError
+from django.db import transaction
 from django.db.models import Q
 from django.http import JsonResponse
 from django.shortcuts import redirect, render
@@ -24,6 +25,7 @@ LOGIN_MAX_ECHECS = 5
 LOGIN_FENETRE = 15 * 60
 CHAT_MAX_PAR_MINUTE = 10
 CHAT_MAX_PAR_JOUR = 200
+SUPPRESSION_MAX_ECHECS = 5
 
 COULEURS_PALETTE = [
     '#0071e3', '#5856d6', '#ff9500', '#34c759', '#ff3b30',
@@ -164,6 +166,16 @@ def register_view(request):
     return render(request, 'studia_app/register.html', {'erreur': erreur})
 
 
+def mentions_legales(request):
+    """Mentions légales et politique de confidentialité (RGPD).
+
+    L'éditeur et le contact viennent de la configuration, pas du code (dépôt public)."""
+    return render(request, 'studia_app/mentions_legales.html', {
+        'editeur': settings.LEGAL_EDITEUR_NOM,
+        'contact': settings.LEGAL_CONTACT_EMAIL,
+    })
+
+
 @require_POST
 def logout_view(request):
     """Déconnexion. POST uniquement, pour éviter une déconnexion forcée depuis un autre site."""
@@ -207,6 +219,30 @@ def profil_view(request):
             succes = "Tes informations ont été mises à jour."
 
     return render(request, 'studia_app/profil.html', {'erreur': erreur, 'succes': succes})
+
+
+@login_required(login_url='login')
+@require_POST
+def supprimer_compte_view(request):
+    """Supprime définitivement le compte (droit à l'effacement, RGPD) après confirmation du mot de passe.
+
+    La suppression en cascade efface aussi matières personnelles, conversations, cours et messages.
+    Les tentatives de mot de passe erroné sont limitées."""
+    cle = f'suppression:{request.user.pk}'
+    erreur = None
+    if ratelimit.est_bloque(cle, SUPPRESSION_MAX_ECHECS):
+        erreur = "Trop de tentatives. Réessaie dans quelques minutes."
+    elif not request.user.check_password(request.POST.get('mot_de_passe', '')):
+        ratelimit.echec(cle, LOGIN_FENETRE)
+        erreur = "Mot de passe incorrect : ton compte n'a pas été supprimé."
+
+    if erreur:
+        return render(request, 'studia_app/profil.html', {'erreur_suppression': erreur}, status=400)
+
+    utilisateur = request.user
+    logout(request)
+    utilisateur.delete()
+    return redirect('home')
 
 
 @login_required(login_url='login')
@@ -322,13 +358,14 @@ def upload_cours_view(request, matiere):
     if not texte:
         return JsonResponse({'error': 'Le fichier semble vide ou illisible'}, status=400)
 
-    conversation, _ = Conversation.objects.get_or_create(
-        utilisateur=request.user,
-        matiere=matiere_obj,
-    )
-    conversation.cours_nom = fichier.name
-    conversation.cours_texte = texte[:30000]
-    conversation.save()
+    with transaction.atomic():
+        conversation, _ = Conversation.objects.get_or_create(
+            utilisateur=request.user,
+            matiere=matiere_obj,
+        )
+        conversation.cours_nom = fichier.name
+        conversation.cours_texte = texte[:30000]
+        conversation.save()
 
     return JsonResponse({'ok': True, 'nom': fichier.name})
 
@@ -413,8 +450,10 @@ Si la question porte sur quelque chose absent du cours, dis-le clairement."""
         logger.exception('Erreur appel Groq')
         return JsonResponse({'error': "L'assistant est momentanément indisponible. Réessaie dans un instant."}, status=500)
 
-    Message.objects.create(conversation=conversation, role='user', contenu=user_message)
-    Message.objects.create(conversation=conversation, role='assistant', contenu=ai_response)
-    conversation.save()
+    # Question et réponse sont enregistrées ensemble ou pas du tout (l'appel à l'API reste hors transaction).
+    with transaction.atomic():
+        Message.objects.create(conversation=conversation, role='user', contenu=user_message)
+        Message.objects.create(conversation=conversation, role='assistant', contenu=ai_response)
+        conversation.save()
 
     return JsonResponse({'response': ai_response})

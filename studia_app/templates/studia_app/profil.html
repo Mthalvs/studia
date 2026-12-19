@@ -80,6 +80,27 @@
                                         Enregistrer
                                     </button>
                                 </form>
+
+                                <hr class="my-4">
+                                <h3 class="h5 text-danger">Supprimer mon compte</h3>
+                                <p class="text-muted small">
+                                    Cette action est définitive : ton compte, tes matières personnelles, tes cours importés
+                                    et tes conversations seront effacés.
+                                </p>
+                                {% if erreur_suppression %}
+                                    <div class="alert alert-danger" role="alert">{{ erreur_suppression }}</div>
+                                {% endif %}
+                                <form method="POST" action="{% url 'supprimer_compte' %}">
+                                    {% csrf_token %}
+                                    <div class="mb-3">
+                                        <label for="mot_de_passe_suppression" class="form-label">Confirme avec ton mot de passe</label>
+                                        <input id="mot_de_passe_suppression" type="password" name="mot_de_passe" class="form-control form-control-lg" autocomplete="current-password" required>
+                                    </div>
+                                    <button type="submit" class="btn btn-outline-danger w-100 rounded-pill"
+                                            onclick="return confirm('Supprimer définitivement ton compte et toutes tes données ?')">
+                                        Supprimer définitivement mon compte
+                                    </button>
+                                </form>
                             </div>
                         </div>
                     </div>
@@ -87,6 +108,7 @@
             </div>
         </section>
     </main>
+    <footer class="text-center small py-3"><a href="{% url 'mentions_legales' %}" class="text-muted">Mentions légales et confidentialité</a></footer>
 
 </body>
 </html>

@@ -1,0 +1,71 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Mentions légales et confidentialité - Studia</title>
+    <link href="{% static 'studia_app/vendor/bootstrap.min.css' %}" rel="stylesheet">
+    <link rel="stylesheet" href="{% static 'studia_app/style.css' %}">
+</head>
+<body>
+
+    <header class="studia-header">
+        <nav class="container d-flex justify-content-between align-items-center">
+            <a href="{% url 'home' %}" class="studia-logo">Studia</a>
+            <a href="{% url 'home' %}" class="btn btn-outline-secondary btn-sm rounded-pill px-3">Retour à l'accueil</a>
+        </nav>
+    </header>
+
+    <main class="container py-5" style="max-width: 800px;">
+        <h1 class="mb-4">Mentions légales et politique de confidentialité</h1>
+
+        <h2 class="h4 mt-4">Éditeur du site</h2>
+        <p>
+            Studia est un projet pédagogique réalisé dans le cadre d'une formation (titre professionnel
+            Concepteur Développeur d'Applications).<br>
+            Éditeur : {{ editeur|default:"non renseigné" }}<br>
+            Contact : {% if contact %}<a href="mailto:{{ contact }}">{{ contact }}</a>{% else %}non renseigné{% endif %}
+        </p>
+
+        <h2 class="h4 mt-4">Hébergement</h2>
+        <p>OVHcloud, serveur situé au Royaume-Uni (pays reconnu par l'Union européenne comme offrant un niveau de protection des données adéquat).</p>
+
+        <h2 class="h4 mt-4">Données collectées</h2>
+        <ul>
+            <li>Ton prénom, ton nom, ton adresse e-mail et ton identifiant, pour créer et gérer ton compte.</li>
+            <li>Ton mot de passe, enregistré uniquement sous forme chiffrée (il n'est jamais lisible).</li>
+            <li>Les cours que tu importes (leur texte), les matières que tu crées et tes échanges avec l'assistant, pour faire fonctionner le service.</li>
+            <li>Des journaux techniques (adresse IP, erreurs) pour la sécurité et la détection d'abus.</li>
+        </ul>
+        <p>Ces données ne servent qu'à fournir le service. Elles ne sont ni vendues ni utilisées à des fins publicitaires.</p>
+
+        <h2 class="h4 mt-4">Assistant IA et transfert hors Union européenne</h2>
+        <p>
+            Pour répondre à tes questions, le texte de tes messages et celui du cours que tu as importé sont envoyés au
+            service d'intelligence artificielle de <strong>Groq</strong>, situé aux <strong>États-Unis</strong>.
+            N'importe pas de document contenant des informations personnelles sensibles.
+        </p>
+
+        <h2 class="h4 mt-4">Durée de conservation</h2>
+        <p>Tes données sont conservées tant que ton compte existe. Elles sont supprimées définitivement avec lui.</p>
+
+        <h2 class="h4 mt-4">Tes droits</h2>
+        <p>
+            Conformément au RGPD, tu peux accéder à tes données, les rectifier et les effacer.
+            Depuis ta page <a href="{% url 'profil' %}">Mon profil</a>, tu peux modifier tes informations
+            et supprimer ton compte avec tout son contenu.
+            Pour toute autre demande (accès, opposition, limitation), écris à l'adresse de contact ci-dessus.
+            Tu peux aussi adresser une réclamation à la <a href="https://www.cnil.fr" rel="noopener">CNIL</a>.
+        </p>
+
+        <h2 class="h4 mt-4">Cookies</h2>
+        <p>
+            Studia n'utilise que deux cookies techniques indispensables : la session de connexion et la protection
+            contre les attaques CSRF. Aucun cookie publicitaire ni outil de mesure d'audience n'est utilisé,
+            et aucune ressource n'est chargée depuis un site tiers.
+        </p>
+    </main>
+
+</body>
+</html>
