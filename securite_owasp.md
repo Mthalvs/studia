@@ -20,7 +20,7 @@ Légende : ✅ traité · 🟡 partiel · ❌ non traité
 | ✅ | Mots de passe hachés par Django (PBKDF2 + sel), jamais stockés en clair. |
 | ✅ | Secrets (`SECRET_KEY`, clé Groq, mot de passe MySQL) dans `.env`, exclu de git et de l'image Docker. |
 | ✅ | Hors `DEBUG`, cookies de session et CSRF en `Secure`. |
-| 🟡 | Pas encore de HTTPS forcé (`SECURE_SSL_REDIRECT`) ni de HSTS : à activer derrière un reverse proxy TLS. |
+| ✅ | HTTPS forcé par Caddy (redirection 308) et HSTS à 1 an (`HSTS_SECONDS=31536000`) en production. |
 
 ## A03 – Injection
 
@@ -95,7 +95,7 @@ Traité : contrôle d'accès (dont logout en POST), injections (SQL et XSS), mot
 
 À faire, par priorité :
 1. Utiliser un utilisateur MySQL dédié plutôt que `root` (A05).
-2. Activer HTTPS et HSTS lors du déploiement (A02). Derrière un reverse proxy, il faudra aussi lire l'IP réelle du client (`X-Forwarded-For`), sinon la limite par IP s'applique au proxy.
+2. ~~Activer HTTPS et HSTS~~ : fait au déploiement (19/12/2026). La vraie IP du client est lue derrière le proxy (`X-Forwarded-For`).
 3. Automatiser `pip-audit` (A06) et mettre en place des alertes sur les logs (A09).
 4. Authentification multifacteur et anti-énumération à l'inscription (A07).
 

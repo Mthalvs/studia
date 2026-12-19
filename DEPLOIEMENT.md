@@ -105,7 +105,7 @@ Conserver les sauvegardes hors du serveur.
 
 ## Après le déploiement
 
-- HSTS démarre à 1 heure (`HSTS_SECONDS`, 3600 par défaut). Une fois HTTPS validé, passer à `31536000` (1 an) dans `.env.prod`.
+- HSTS : passé à 1 an (`HSTS_SECONDS=31536000`) en production le 19/12/2026, HTTPS étant validé.
 - Relancer `pip-audit` régulièrement (la CI le fait à chaque push).
 - Surveiller les journaux : `docker compose ... logs -f web` (échecs de connexion, erreurs de l'API IA).
 

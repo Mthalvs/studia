@@ -65,7 +65,7 @@ Attaques simulées avec `curl` contre l'instance de test ; exposition réseau re
 | 5 | Injection SQL dans l'identifiant de connexion | Pas d'erreur, pas de connexion | ✅ 200, formulaire réaffiché |
 | 6 | 7 tentatives de connexion avec un mauvais mot de passe | Blocage après 5 échecs | ✅ 200 aux tentatives 1 à 5, **429** aux tentatives 6 et 7 |
 | 7 | Ports ouverts sur le serveur de production | Seulement SSH, HTTP, HTTPS | ✅ 22, 80, 443 ouverts ; 3306 (MySQL), 8000, 2019 (administration Caddy), 5432 fermés |
-| 8 | En-têtes de la réponse HTTPS | Protections présentes | ✅ HSTS, `nosniff`, `X-Frame-Options: DENY`, cookie `Secure`, `Referrer-Policy` |
+| 8 | En-têtes de la réponse HTTPS | Protections présentes | ✅ HSTS (1 an), `nosniff`, `X-Frame-Options: DENY`, cookie `Secure`, `Referrer-Policy` |
 
 Correspondance avec l'OWASP Top 10 : voir [securite_owasp.md](securite_owasp.md).
 
@@ -85,7 +85,6 @@ Deux tests injectent des entrées hostiles (chaînes vides, 10 000 caractères, 
 ### 4.3 Limites de sécurité connues
 
 - **Pas d'en-tête `Content-Security-Policy`.** Les pages utilisent des scripts intégrés (Vue), ce qui limiterait l'intérêt d'une politique stricte ; amélioration possible en les déplaçant dans des fichiers.
-- **HSTS réglé à 1 heure** (valeur prudente du premier déploiement). Passage à 1 an prévu : variable `HSTS_SECONDS=31536000`.
 - **SSH par mot de passe** sur le serveur. Durcissement possible : clés SSH uniquement et blocage des tentatives répétées (`fail2ban`).
 - **Rendu du HTML dans le chat** (protection DOMPurify) : vérifié par lecture du code, mais **pas encore par un test automatisé dans un navigateur**.
 - **Accessibilité (RGAA)** : pas d'audit réalisé à ce jour.
