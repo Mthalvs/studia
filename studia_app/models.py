@@ -29,6 +29,11 @@ class Conversation(models.Model):
 
     class Meta:
         ordering = ['-updated_at']
+        constraints = [
+            # Une seule conversation par utilisateur et par matière : empêche les doublons
+            # en cas de requêtes simultanées (get_or_create devient sûr face à la concurrence).
+            models.UniqueConstraint(fields=['utilisateur', 'matiere'], name='conversation_unique_par_utilisateur_matiere'),
+        ]
 
     def __str__(self):
         return f"{self.utilisateur.username} — {self.matiere.nom} ({self.created_at.date()})"

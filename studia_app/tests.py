@@ -222,6 +222,30 @@ class StudiaTests(TestCase):
         self.assertEqual(response.status_code, 400)
         self.assertTrue(User.objects.filter(username='matheo').exists())
 
+    # Intégrité : une seule conversation par utilisateur et par matière
+    def test_conversation_unique_par_utilisateur_et_matiere(self):
+        from django.db import IntegrityError, transaction
+        matiere = Matiere.objects.create(slug='histoire', nom='Histoire')
+        Conversation.objects.create(utilisateur=self.user, matiere=matiere)
+        with self.assertRaises(IntegrityError), transaction.atomic():
+            Conversation.objects.create(utilisateur=self.user, matiere=matiere)
+        self.assertEqual(Conversation.objects.filter(utilisateur=self.user, matiere=matiere).count(), 1)
+
+    def test_get_or_create_reutilise_la_conversation_existante(self):
+        matiere = Matiere.objects.create(slug='histoire', nom='Histoire')
+        premiere, creee = Conversation.objects.get_or_create(utilisateur=self.user, matiere=matiere)
+        seconde, creee_bis = Conversation.objects.get_or_create(utilisateur=self.user, matiere=matiere)
+        self.assertTrue(creee)
+        self.assertFalse(creee_bis)
+        self.assertEqual(premiere.pk, seconde.pk)
+
+    def test_deux_utilisateurs_peuvent_discuter_de_la_meme_matiere(self):
+        autre = User.objects.create_user(username='autre2', password='12345678')
+        matiere = Matiere.objects.create(slug='histoire', nom='Histoire')
+        Conversation.objects.create(utilisateur=self.user, matiere=matiere)
+        Conversation.objects.create(utilisateur=autre, matiere=matiere)
+        self.assertEqual(Conversation.objects.filter(matiere=matiere).count(), 2)
+
     # Transactions : l'échange est enregistré en entier ou pas du tout
     def test_chat_transaction_annule_tout_en_cas_d_erreur(self):
         self.client.login(username='matheo', password='12345678')
